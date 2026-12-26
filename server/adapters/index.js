@@ -7,7 +7,8 @@ function createAdapter(settings, slots) {
     case 'homeassistant': return new (require('./homeassistant').HomeAssistantAdapter)(settings, log('homeassistant'), slots);
     case 'esphome': return new (require('./esphome').EspHomeAdapter)(settings, log('esphome'), slots);
     case 'mqtt': return new (require('./mqtt').MqttAdapter)(settings, log('mqtt'), slots);
-    default: return new (require('./mock').MockAdapter)(settings, log('mock'), slots);
+    case 'mock': return new (require('./mock').MockAdapter)(settings, log('mock'), slots);
+    default: return new (require('./base').NoAdapter)(settings, log('units'), slots);
   }
 }
 

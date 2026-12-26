@@ -14,7 +14,7 @@ You need Node 22 or newer, and Python 3 if you change the page.
 
 ```bash
 npm ci
-npm run dev        # http://localhost:3000, with two pretend units and its data in ./config
+npm run dev        # http://localhost:24726, with its data in ./config
 npm test
 ```
 

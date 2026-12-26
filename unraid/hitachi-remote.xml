@@ -9,9 +9,9 @@
   <Privileged>false</Privileged>
   <Support/>
   <Project/>
-  <Overview>Smart remote control, live telemetry and energy/cost tracker for your Hitachi air conditioners. Connects to ESPHome H-Link bridges by IP (local, with a network scan), Hitachi airCloud Go (cloud), Home Assistant, or MQTT. Includes server-side timers and weekly schedules, and a demo mode (MOCK_MODE=true) with simulated units. Phone and iPad friendly; add it to your home screen.</Overview>
+  <Overview>Smart remote control, live telemetry and energy/cost tracker for your Hitachi air conditioners. Connects to ESPHome H-Link bridges by IP (local, with a network scan), Hitachi airCloud Go (cloud), Home Assistant, or MQTT. Includes server-side timers and weekly schedules, a setup page on the first start, and a demo mode with simulated units. Phone and iPad friendly; add it to your home screen.</Overview>
   <Category>HomeAutomation: Tools:</Category>
-  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <WebUI>http://[IP]:[PORT:24726]/</WebUI>
   <TemplateURL/>
   <Icon>https://raw.githubusercontent.com/TRENX-TB/hitachi-remote/main/public/icon-512.png</Icon>
   <ExtraParams>--restart=unless-stopped --read-only --tmpfs=/tmp --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
@@ -22,12 +22,11 @@
   <DonateLink/>
   <Requires>Build the image on the Unraid server first: see "Unraid" in the README.</Requires>
 
-  <Config Name="Web UI Port" Target="3000" Default="3000" Mode="tcp" Description="Port for the web app and API." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Web UI Port" Target="24726" Default="24726" Mode="tcp" Description="Port for the web app. On a custom network (br0) the app has an IP address of its own: open http://THAT-IP:24726." Type="Port" Display="always" Required="true" Mask="false">24726</Config>
   <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/hitachi-remote" Mode="rw" Description="SQLite database (data.db): unit names, rates, energy history, schedules and timers." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/hitachi-remote</Config>
 
   <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="File creation mask for /config." Type="Variable" Display="advanced" Required="false" Mask="false">002</Config>
   <Config Name="Time Zone" Target="TZ" Default="Etc/UTC" Mode="" Description="Time zone used by schedules, timers and the energy charts, e.g. Europe/London, America/New_York." Type="Variable" Display="always" Required="true" Mask="false">Etc/UTC</Config>
-  <Config Name="Demo Mode" Target="MOCK_MODE" Default="true|false" Mode="" Description="true = simulated units with a year of demo energy history (forces the demo even if a connection is saved). Set to false to use a real connection; demo history is deleted on the first real connection." Type="Variable" Display="always" Required="true" Mask="false">true</Config>
 
   <Config Name="Password" Target="APP_PASSWORD" Default="" Mode="" Description="Optional: ask for this password before anything can be seen or changed. Empty = anyone on your network can use the app." Type="Variable" Display="always" Required="false" Mask="true"/>
   <Config Name="User Name" Target="APP_USERNAME" Default="admin" Mode="" Description="The name that goes with the password." Type="Variable" Display="advanced" Required="false" Mask="false">admin</Config>

@@ -5,6 +5,9 @@
 /* before first paint: the Colourful theme and its mood, so the page doesn't flash */
 (function () { try {
   var d = document.documentElement, t = JSON.parse(localStorage.getItem('hr_ui.apptheme') || 'null'), m = JSON.parse(localStorage.getItem('hr_ui.mood') || '"cool"');
+  if (location.pathname === '/setup') d.classList.add('in-setup');       /* first boot: not the app behind it (13-wizard.js) */
+  /* there, Back means one step back. Listeners run in the order they were added, so this one has to come before the kit's */
+  addEventListener('popstate', function (e) { if (d.classList.contains('in-setup')) { e.stopImmediatePropagation(); dispatchEvent(new CustomEvent('wizardback', { detail: e.state })); } });
   if (t === 'colourful') { d.classList.add('colourful', 'mood-' + m); }   /* light or dark comes from the engine's own saved theme */
 } catch (e) {} })();
 </script>
@@ -248,6 +251,13 @@
           </div>
         </div>
         <div>
+          <div class="section-label"><span>Project</span></div>
+          <div class="card overflow-hidden iconed">
+            <a class="row" href="https://github.com/TRENX-TB/hitachi-remote" target="_blank" rel="noopener noreferrer" data-kw="github repository source code project website"><span class="row-lead"><span class="tile" style="--t:#3a3a3c"><span data-icon="link"></span></span><span class="row-text"><span class="row-label">GitHub Repository</span><span class="row-sub">Source code, guide and new versions</span></span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
+            <a class="row" href="https://github.com/TRENX-TB/hitachi-remote/issues" target="_blank" rel="noopener noreferrer" data-kw="github issue bug help support report"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="warn"></span></span><span class="row-label">Report a Problem</span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
+          </div>
+        </div>
+        <div>
           <div class="section-label"><span>Logged Data</span></div>
           <div class="card overflow-hidden iconed">
             <div class="row static" data-kw="database sqlite storage saved"><span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="server"></span></span><span class="row-text"><span class="row-label">Database</span><span class="row-sub mono truncate" id="ab-db">—</span></span></span><span class="row-value tnum" id="ab-size">—</span></div>
@@ -327,6 +337,9 @@
     </div>
   </section>
 
+  <!-- ================================================================== FIRST BOOT: drawn by 13-wizard.js and 14-setup.js -->
+  <section class="screen sub hidden narrow" id="screen-setup" data-title="Set Up"></section>
+
   <!-- ================================================================== PUSHED: unit settings -->
   <section class="screen sub hidden narrow" id="screen-unit" data-title="Unit">
     <h2 class="large-title" id="unit-title">Unit</h2>
@@ -358,8 +371,13 @@
         <div class="card overflow-hidden iconed">
           <div class="row static"><span class="row-lead"><span class="tile" style="--t:#8e8e93"><span data-icon="info"></span></span><span class="row-label">Model</span></span><span class="row-value truncate" id="unit-model">—</span></div>
           <div class="row static"><span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="key"></span></span><span class="row-label">Device ID</span></span><span class="row-value truncate mono" id="unit-devid">—</span></div>
+          <label class="row" id="unit-provider-row" data-kw="connect provider airCloud home assistant esphome mqtt">
+            <span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="link"></span></span><span class="row-text"><span class="row-label">Connect via</span><span class="row-sub row-value" id="unit-provider-v">—</span></span></span>
+            <span class="row-trail"><span data-icon="updown" class="chev"></span></span>
+            <select class="native-select" id="unit-provider"></select>
+          </label>
         </div>
-        <div class="section-foot">Which physical unit this is comes from More → Connection.</div>
+        <div class="section-foot" id="unit-provider-foot">Which device this is comes from More → Connection.</div>
       </div>
       <div>
         <div class="section-label"><span>IP Address</span><button id="unit-scan">Scan</button></div>
@@ -485,11 +503,15 @@
     <div class="stack-lg">
       <div>
         <div class="card overflow-hidden iconed">
+          <button class="row" id="cn-demo" data-kw="demo mode pretend simulated">
+            <span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="remote"></span></span><span class="row-text"><span class="row-label">Demo Mode</span><span class="row-sub">Pretend units, to try the app with</span></span></span>
+            <span class="switch" role="switch" aria-checked="false" id="sw-demo"><span class="knob"></span></span>
+          </button>
           <label class="row" id="cn-backend-row">
-            <span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="link"></span></span><span class="row-text"><span class="row-label">Connect via</span><span class="row-sub row-value" id="cn-backend-v">Demo</span></span></span>
+            <span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="link"></span></span><span class="row-text"><span class="row-label">Connect via</span><span class="row-sub row-value" id="cn-backend-v">—</span></span></span>
             <span class="row-trail"><span data-icon="updown" class="chev"></span></span>
             <select class="native-select" id="cn-backend">
-              <option value="mock">Demo (simulated units)</option><option value="aircloud">Hitachi airCloud Go (cloud)</option>
+              <option value="">Choose…</option><option value="aircloud">Hitachi airCloud Go (cloud)</option>
               <option value="esphome">ESPHome by IP (local)</option><option value="homeassistant">Home Assistant</option><option value="mqtt">MQTT (local)</option>
             </select>
           </label>

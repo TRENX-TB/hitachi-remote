@@ -174,4 +174,6 @@ function clearDemo() {
   return n;
 }
 
-module.exports = { sample, series, csv, stats, seedDemo, clearDemo, compact, clear };
+const isDemo = () => kvGet('climate.demo', false);
+
+module.exports = { isDemo, sample, series, csv, stats, seedDemo, clearDemo, compact, clear };

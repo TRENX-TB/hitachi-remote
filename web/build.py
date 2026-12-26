@@ -24,7 +24,7 @@ head = fill(head, '<title>My App</title>', '<title>Hitachi Remote</title>\n<link
 head = fill(head, "var LG_KEY = 'lg_';", "var LG_KEY = 'hr_';")    # each app built from the kit needs its own storage prefix
 
 html = '\n'.join([
-    head, (src / 'app.css').read_text() + '</style>', '</head>', '<body>',
+    head, (src / 'app.css').read_text() + (src / 'setup.css').read_text() + '</style>', '</head>', '<body>',
     (src / 'body.html').read_text(),
     '<script>\n' + engine,
     '\n'.join(f.read_text() for f in sorted((src / 'js').glob('*.js'))),

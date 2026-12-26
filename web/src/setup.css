@@ -1,0 +1,23 @@
+/* ============================== the setup wizard (13-wizard.js) ==============================
+   Everything in it is one of the kit's parts (.card, .row, .field, .switch, .big-btn …). These are the few it doesn't have. */
+html.in-setup :is(#tabbar-wrap, #nav-status-pill, #hdr-alloff, #screen-home) { display: none !important; }   /* the app waits behind it */
+html.in-setup body { padding-bottom: 0; }
+#screen-setup { max-width: 560px; }                                    /* a reading width on iPad and desktop; the phone's own on a phone */
+#screen-setup .large-title { outline: none; padding-bottom: 0; }
+.wiz-steps { display: flex; gap: 6px; margin: 6px 0 18px; }
+.wiz-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-press); transition: background-color .3s ease; }
+.wiz-steps i.on { background: rgb(var(--accent)); }
+.wiz-text { margin: 6px 0 0; line-height: var(--lh); color: var(--label2); }
+.screen > .wiz-text + .wiz-body { margin-top: var(--sec); }
+.wiz-foot { position: sticky; bottom: 0; z-index: 5; margin-top: var(--sec); padding: 12px 0 max(20px, env(safe-area-inset-bottom)); }
+.wiz-foot::before {                                                    /* what scrolls under the button fades out */
+  content: ""; position: absolute; inset: 0 calc(-1 * var(--side)); z-index: -1; pointer-events: none;
+  background: linear-gradient(to top, var(--bg) 55%, transparent);
+}
+.wiz-foot .big-btn:disabled, .wiz-body .big-btn:disabled { opacity: .5; }
+.wiz-error { font-size: var(--fs2); line-height: var(--lh2); color: rgb(var(--ios-red)); }
+.row + .wiz-error { padding: 0 var(--x) 12px; }
+.field[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px rgb(var(--ios-red)); }
+html.colourful .wiz-text { color: #fff; opacity: .9; }
+html.colourful .wiz-steps i { background: rgba(255,255,255,.3); }
+html.colourful .wiz-steps i.on { background: #fff; }

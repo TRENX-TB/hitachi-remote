@@ -3,7 +3,7 @@
    Secrets are never sent back to the browser — only whether they are set. */
 const crypto = require('crypto');
 const config = require('./config');
-const { kvGet, kvSet } = require('./db');
+const { kvGet, kvSet, slots } = require('./db');
 
 const SECRET = [['aircloud', 'password'], ['ha', 'token'], ['mqtt', 'password'], ['esphome', 'password']];
 
@@ -17,7 +17,7 @@ function defaults() {
     offPeakRate: Math.round(config.defaults.rate * 0.5 * 1000) / 1000,
     offPeakStart: '00:30',
     offPeakEnd: '07:30',
-    backend: config.backend || 'mock',
+    backend: config.backend,
     pollSeconds: config.pollSeconds,
     aircloud: { email: config.aircloud.email, password: config.aircloud.password, accounts: [] },   // accounts: extra airCloud logins [{ id, email, password }]
     ha: { url: config.ha.url, token: config.ha.token },
@@ -38,11 +38,34 @@ function merge(a, b) {
   return out;
 }
 
+const PROVIDERS = ['aircloud', 'esphome', 'homeassistant', 'mqtt'];
+
+/* connection: the provider that is set up ('' = none yet). demo: the app's own switch. backend: what is in use, so 'mock' in the demo.
+   A unit can have a provider of its own in units[slot].backend; the others use the connection. */
 function get() {
-  const s = merge(defaults(), kvGet('settings', {}));
-  if (config.mockMode) s.backend = 'mock';
+  const saved = kvGet('settings', {}), s = merge(defaults(), saved);
+  s.connection = PROVIDERS.includes(s.backend) ? s.backend : '';
+  // before 1.6 the demo was the connection 'mock', MOCK_MODE, or what you got with nothing set
+  s.demo = typeof saved.demo === 'boolean' ? saved.demo : config.mockMode || s.backend === 'mock' || (!s.connection && kvGet('energy.demo', false));
+  s.backend = s.demo ? 'mock' : s.connection;
   return s;
 }
+const providerOf = (s, slot) => (s.demo ? 'mock' : (s.units[slot] || {}).backend || s.connection);
+/* which connections are in use, and for which units: [{ backend, slots }] */
+function connections(s, all = slots()) {
+  const by = new Map();
+  for (const slot of all) { const p = providerOf(s, slot); by.set(p, [...(by.get(p) || []), slot]); }
+  return [...by].map(([backend, list]) => ({ backend, slots: list }));
+}
+/* what a provider still needs before it can work, in words, or '' */
+function missing(provider, s = get()) {
+  if (provider === 'aircloud') return (s.aircloud.email && s.aircloud.password) || s.aircloud.accounts.some((a) => a.password) ? '' : 'Enter your airCloud Go email and password';
+  if (provider === 'homeassistant') return !s.ha.url ? 'Enter the address of Home Assistant' : !s.ha.token ? 'Enter a Home Assistant access token' : '';
+  if (provider === 'mqtt') return s.mqtt.url ? '' : 'Enter the address of your MQTT broker';
+  if (provider === 'esphome') return Object.values(s.units).some((u) => u.ip) ? '' : 'Enter the IP address of an ESPHome unit';
+  return 'Choose a connection';
+}
+const configured = () => { const s = get(); return [s.connection, ...Object.values(s.units).map((u) => u.backend)].some((p) => p && !missing(p, s)); };
 
 /* Extra airCloud accounts: tidy them up, and keep each saved password when the field was left blank */
 function fillAccounts(list, savedList) {
@@ -110,7 +133,7 @@ function update(patch) {
     if (p[grp] && (p[grp][key] === '' || p[grp][key] == null)) delete p[grp][key];
   }
   const allowed = ['currency', 'tariff', 'flatRate', 'peakRate', 'offPeakRate', 'offPeakStart', 'offPeakEnd',
-    'backend', 'pollSeconds', 'aircloud', 'ha', 'mqtt', 'esphome', 'units', 'weather'];
+    'backend', 'demo', 'pollSeconds', 'aircloud', 'ha', 'mqtt', 'esphome', 'units', 'weather'];
   for (const k of Object.keys(p)) if (!allowed.includes(k)) delete p[k];
   for (const k of ['flatRate', 'peakRate', 'offPeakRate']) if (k in p) {
     const n = Number(p[k]); if (!(n >= 0) || n > 100) throw new Error('Rates must be a number between 0 and 100');
@@ -122,7 +145,10 @@ function update(patch) {
     if (!p.currency || p.currency.length > 6 || /[<>&"'`]/.test(p.currency)) throw new Error('Pick a currency symbol');
   }
   if ('tariff' in p && !['flat', 'tou'].includes(p.tariff)) throw new Error('Unknown tariff');
-  if ('backend' in p && !['mock', 'aircloud', 'homeassistant', 'mqtt', 'esphome'].includes(p.backend)) throw new Error('Unknown connection type');
+  if ('backend' in p && p.backend !== 'mock' && !PROVIDERS.includes(p.backend)) throw new Error('Unknown connection type');
+  if ('demo' in p && typeof p.demo !== 'boolean') throw new Error('Demo Mode is on or off');
+  if (p.backend === 'mock') { p.demo = true; delete p.backend; }                    // choosing 'mock' switches the demo on, and keeps the connection for later
+  else if (p.backend && !('demo' in p)) p.demo = false;
   if ('pollSeconds' in p) p.pollSeconds = Math.max(5, Math.min(600, Number(p.pollSeconds) || 30));
   if (p.weather) {
     const w = p.weather;
@@ -138,6 +164,7 @@ function update(patch) {
       if (v !== undefined && v !== '' && !/^sensor\.[a-z0-9_]+$/i.test(String(v).trim())) throw new Error('Pick a sensor from Home Assistant (sensor.…)');
       if (typeof v === 'string') p.units[slot][k] = v.trim();
     }
+    if (p.units[slot].backend && !PROVIDERS.includes(p.units[slot].backend)) throw new Error('Unknown connection type');
     const ip = p.units && p.units[slot] && p.units[slot].ip;
     if (ip !== undefined && ip !== '') {
       const clean = String(ip).trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
@@ -145,8 +172,21 @@ function update(patch) {
       p.units[slot].ip = clean;
     }
   }
-  kvSet('settings', merge(saved, p));
+  kvSet('settings', tidyProviders(merge(saved, p)));
   return get();
+}
+
+/* A unit only keeps a provider of its own while it differs from the connection. When every unit has ended up with the same one,
+   that becomes the connection. */
+function tidyProviders(saved) {
+  const all = slots(), of = (s) => ((saved.units || {})[s] || {}).backend || '';
+  if (!all.some(of)) return saved;
+  const base = PROVIDERS.includes(saved.backend) ? saved.backend : PROVIDERS.includes(config.backend) ? config.backend : '';
+  const used = new Set(all.map((s) => of(s) || base).filter(Boolean));
+  const main = !base || used.size === 1 ? of(all.find(of)) : base;
+  if (main !== base || PROVIDERS.includes(saved.backend)) saved.backend = main;
+  for (const s of all) if (of(s) === main) delete saved.units[s].backend;
+  return saved;
 }
 
 /* A removed unit's link, address and sensors go with it: its place can be taken by the next unit that is added. */
@@ -161,7 +201,7 @@ function publicView() {
   const s = JSON.parse(JSON.stringify(get()));
   for (const [grp, key] of SECRET) { s[grp][key + 'Set'] = !!s[grp][key]; delete s[grp][key]; }
   s.aircloud.accounts = (s.aircloud.accounts || []).map((a) => ({ id: a.id, email: a.email, passwordSet: !!a.password }));
-  s.mockLocked = config.mockMode;
+  s.mockLocked = false;   // before 1.6 MOCK_MODE could lock the demo on
   return s;
 }
 
@@ -179,4 +219,4 @@ function rateAt(ts, s = get()) {
   return Number(isOffPeak(ts, s) ? s.offPeakRate : s.peakRate) || 0;
 }
 
-module.exports = { get, update, clean, guardSecrets, forgetUnit, publicView, rateAt, isOffPeak, fillAccounts };
+module.exports = { get, connections, missing, configured, update, clean, guardSecrets, forgetUnit, publicView, rateAt, isOffPeak, fillAccounts };

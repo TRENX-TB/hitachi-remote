@@ -21,10 +21,12 @@ function renderUnitScreen() {
   setText($i('unit-devid'), u.device ? [u.device.id, u.device.account].filter(Boolean).join(' · ') || '—' : '—');
   const ipNow = (S.settings && S.settings.units[unitScreenSlot] && S.settings.units[unitScreenSlot].ip) || '';
   if (document.activeElement !== $i('unit-ip')) $i('unit-ip').value = ipNow;
-  const esp = S.settings && S.settings.backend === 'esphome';
+  const own = providerOf(unitScreenSlot), esp = own === 'esphome';
+  setHTML($i('unit-provider'), (own ? '' : '<option value="">Choose…</option>') + providerOptions(own));
+  $i('unit-provider').value = own; mirror($i('unit-provider'));
+  setText($i('unit-provider-foot'), S.settings && S.settings.demo ? 'Demo Mode is on, so this isn’t used until you turn it off under More → Connection.' : 'Which device this is comes from More → Connection.');
   setHTML($i('unit-ip-foot'), esp ? 'Tap Scan to find ESPHome units on your network and pick one, or type the address.'
-    : S.settings && S.settings.mockLocked ? 'IP addresses are used with the ESPHome by IP connection. The container is in demo mode (MOCK_MODE=true).'
-    : 'IP addresses are used when Connect via is <b>ESPHome by IP</b>. Saving an address here switches to it.');
+    : 'Only used with <b>ESPHome</b>. Saving an address here connects this unit that way.');
 }
 
 /* pick an IP address: scan the network for ESPHome units */
@@ -45,7 +47,7 @@ async function scanFor(slot) {
 }
 async function saveIp(slot, ip) {
   const patch = { units: { [slot]: { ip: String(ip || '').trim() } } };
-  if (S.settings.backend !== 'esphome' && !S.settings.mockLocked) patch.backend = 'esphome';
+  if (patch.units[slot].ip && providerOf(slot) !== 'esphome') patch.units[slot].backend = 'esphome';
   try {
     S.settings = await api('PUT', '/api/settings', patch);
     LG.toast(`${nm(slot)} → ${ip}`, 'ok');
@@ -53,10 +55,14 @@ async function saveIp(slot, ip) {
     if (!$i('unit-scan-list').classList.contains('hidden')) scanFor(slot);
   } catch (e) { fail(e); }
 }
+/* how each unit is reached: its own provider, or the connection they share */
+const providerOf = (slot) => { const st = S.settings; return st ? (st.units[slot] || {}).backend || st.connection : ''; };
+const providersInUse = () => [...new Set(SLOTS.map(providerOf).filter(Boolean))];
+const slotsOn = (p) => (providersInUse().length > 1 ? SLOTS.filter((s) => providerOf(s) === p) : SLOTS);
 function renderEspUnits() {
   const box = $i('cn-esp-units');
   if (!box || !S.settings) return;
-  setHTML(box, SLOTS.map((s) => { const ip = (S.settings.units[s] || {}).ip; return `<button class="row" data-unitset="${s}"><span class="row-lead grow"><span class="tile" style="--t:#30b0c7">${svg('remote')}</span><span class="row-text"><span class="row-label truncate">${esc(nm(s))}</span><span class="row-sub mono">${esc(ip || 'No IP address yet')}</span></span></span><span class="row-trail">${CHEV}</span></button>`; }).join(''));
+  setHTML(box, slotsOn('esphome').map((s) => { const ip = (S.settings.units[s] || {}).ip; return `<button class="row" data-unitset="${s}"><span class="row-lead grow"><span class="tile" style="--t:#30b0c7">${svg('remote')}</span><span class="row-text"><span class="row-label truncate">${esc(nm(s))}</span><span class="row-sub mono">${esc(ip || 'No IP address yet')}</span></span></span><span class="row-trail">${CHEV}</span></button>`; }).join(''));
 }
 
 
@@ -118,12 +124,12 @@ function unitFieldGroup(slot, fields, prefix) {
     <div class="section-foot">Only the first field is required. The others add telemetry when your setup has them.</div></div>`;
 }
 function buildConnUnits() {
-  const k = SLOTS.join(',');
+  const k = SLOTS.map((s) => s + providerOf(s)).join(',');
   if ($i('ac-units').dataset.k === k) return;
   $i('ac-units').dataset.k = k;
-  setHTML($i('ac-units'), SLOTS.map((s) => `<div class="row block"><span class="row-label" data-unitname="${s}">${esc(nm(s))}</span><input class="field mono" data-ac="${s}" list="dl-devices" placeholder="Next free unit" autocapitalize="off" spellcheck="false"></div>`).join(''));
-  setHTML($i('ha-units'), SLOTS.map((s) => unitFieldGroup(s, HA_FIELDS, 'ha')).join(''));
-  setHTML($i('mq-units'), SLOTS.map((s) => unitFieldGroup(s, MQ_FIELDS, 'mq')).join(''));
+  setHTML($i('ac-units'), slotsOn('aircloud').map((s) => `<div class="row block"><span class="row-label" data-unitname="${s}">${esc(nm(s))}</span><input class="field mono" data-ac="${s}" list="dl-devices" placeholder="Next free unit" autocapitalize="off" spellcheck="false"></div>`).join(''));
+  setHTML($i('ha-units'), slotsOn('homeassistant').map((s) => unitFieldGroup(s, HA_FIELDS, 'ha')).join(''));
+  setHTML($i('mq-units'), slotsOn('mqtt').map((s) => unitFieldGroup(s, MQ_FIELDS, 'mq')).join(''));
 }
 
 /* extra airCloud accounts, edited in place; passwords are never sent back, so a blank one keeps the saved one */
@@ -170,7 +176,7 @@ async function addFound(list, fillExisting) {
     // Add All: link your existing air conditioners that aren't linked to anything yet first (same name first, then in order)
     const linkNow = {};
     if (fillExisting) {
-      const free = SLOTS.filter((s) => !String((payload.units[s] || {}).aircloudId || '').trim() && !(S.units[s] && S.units[s].device && S.units[s].device.key));
+      const free = slotsOn('aircloud').filter((s) => !String((payload.units[s] || {}).aircloudId || '').trim() && !(S.units[s] && S.units[s].device && S.units[s].device.key));
       const left = [...list];
       for (const s of [...free]) {
         const i = left.findIndex((d) => (d.unitName || '').toLowerCase() === nm(s).toLowerCase());
@@ -189,12 +195,12 @@ async function addFound(list, fillExisting) {
     renderConnForm(); renderAcFound();
   } catch (e) { fail(e); }
 }
-function renderConnForm() {
+function renderConnForm(show) {   // show: the connection to have open, if not the one in use
   const st = S.settings;
   if (!st) return;
-  $i('cn-backend').value = st.backend; mirror($i('cn-backend'));
+  setSwitch($i('sw-demo'), st.demo);
+  $i('cn-backend').value = show || st.connection; mirror($i('cn-backend'));
   $i('cn-poll').value = String(st.pollSeconds); if (!$i('cn-poll').value) $i('cn-poll').value = '30'; mirror($i('cn-poll'));
-  $i('cn-backend').disabled = !!st.mockLocked;
   $i('ac-email').value = st.aircloud.email || '';
   blankSecret('ac-password', st.aircloud.passwordSet, 'Password');
   acAccts = (st.aircloud.accounts || []).map((a) => ({ id: a.id, email: a.email, password: '', passwordSet: a.passwordSet })); renderAcAccounts();
@@ -217,10 +223,12 @@ function showConnGroup() {
   const b = $i('cn-backend').value;
   if (b !== 'aircloud') { acFound = []; renderAcFound(); }
   $$('.conn-group').forEach((g) => g.classList.toggle('hidden', g.dataset.backend !== b));
-  $i('cn-poll-row').classList.toggle('hidden', b === 'mock' || b === 'mqtt' || b === 'esphome');
-  $i('cn-test').classList.toggle('hidden', b === 'mock');
-  const foot = S.settings && S.settings.mockLocked ? 'MOCK_MODE=true is set on the container, so the demo is always used. Set MOCK_MODE=false and restart the container to connect to real units.'
-    : b === 'mock' ? 'Simulated units with realistic temperatures, power draw and a year of demo energy history. The demo history is deleted when you switch to a real connection.'
+  $i('cn-poll-row').classList.toggle('hidden', !b || b === 'mqtt' || b === 'esphome');
+  ['cn-test', 'cn-save'].forEach((id) => $i(id).classList.toggle('hidden', !b));
+  const several = providersInUse();
+  const foot = S.settings && S.settings.demo ? 'The pretend units have a year of made-up history, which is deleted when you turn this off. Your own history and connection are kept, but your air conditioners can’t be controlled and their schedules don’t run while the demo is on.'
+    : !b ? 'Choose how the app reaches your air conditioners.'
+    : several.length > 1 ? `Your air conditioners use ${several.map((p) => PROVIDER[p].name).join(' and ')}. Choose one here to change its login; which one an air conditioner uses is on its own page.`
     : b === 'esphome' ? 'Local control by IP address: each unit needs an ESP32 H-Link bridge running ESPHome with its web server on. No cloud or broker needed.'
     : b === 'aircloud' ? 'Cloud control through Hitachi’s airCloud Go service. Eco, Powerful and Leave Home are not exposed by this API.'
     : b === 'homeassistant' ? 'Local control through any Home Assistant climate entity (airCloud integration, ESPHome H-Link bridge, IR blaster…).'
@@ -232,8 +240,9 @@ function connPayload() {
   $$('[data-ac]').forEach((i) => { units[i.dataset.ac].aircloudId = i.value.trim(); });
   $$('[data-ha]').forEach((i) => { const [s, k] = i.dataset.ha.split('.'); units[s][k] = i.value.trim(); });
   $$('[data-mq]').forEach((i) => { const [s, k] = i.dataset.mq.split('.'); units[s][k] = i.value.trim(); });
+  // with several connections in use, saving one's login doesn't move the other units to it
   return {
-    backend: $i('cn-backend').value, pollSeconds: Number($i('cn-poll').value) || 30,
+    backend: providersInUse().length > 1 ? S.settings.connection : $i('cn-backend').value, demo: S.settings.demo, pollSeconds: Number($i('cn-poll').value) || 30,
     aircloud: { email: $i('ac-email').value.trim(), password: $i('ac-password').value, accounts: readAcAccounts().filter((a) => a.email).map((a) => ({ id: a.id, email: a.email, password: a.password })) },
     ha: { url: $i('ha-url').value.trim(), token: $i('ha-token').value.trim() },
     mqtt: { url: $i('mq-url').value.trim(), username: $i('mq-user').value.trim(), password: $i('mq-pass').value },

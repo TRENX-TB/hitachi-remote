@@ -1,6 +1,6 @@
 'use strict';
 /* Environment configuration. The connection, units, weather and rates can also be changed in the app and then win
-   over these, except MOCK_MODE=true, which always forces the demo backend. */
+   over these. */
 const path = require('path');
 
 const env = process.env;
@@ -36,12 +36,20 @@ const unitEnv = (n) => ({
   mqttAvailability: str(env[`UNIT${n}_MQTT_AVAILABILITY`]),
 });
 
+/* The port. On a network of its own (Unraid's br0) or on the host's, port mappings do nothing: Unraid then passes its "Web UI Port"
+   in TCP_PORT_<port in the container>. The app answers there as well as on its own port, so either address works. */
+const PORT = 24726, OLD_PORT = 3000;   // 24726: A-I-R-C-O on a phone's keys. 3000 was the port before 1.6
+const validPort = (p) => Number.isInteger(p) && p > 0 && p < 65536;
+const ownPort = validPort(Number(env.PORT)) ? Number(env.PORT) : PORT;
+const unraidPorts = [ownPort, PORT, OLD_PORT].map((p) => Number(env[`TCP_PORT_${p}`])).filter(validPort);
+
 const config = {
   version: require('../package.json').version,
-  port: num(env.PORT, 3000),
+  ports: [...new Set([ownPort, ...unraidPorts])],
+  oldPort: env.PORT ? null : OLD_PORT,           // an install from before 1.6 may still have it mapped (index.js)
   configDir: path.resolve(str(env.CONFIG_DIR, '/config')),
   tz: str(env.TZ, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'),
-  mockMode: bool(env.MOCK_MODE, false),
+  mockMode: bool(env.MOCK_MODE, false),           // containers from before 1.6: start in the demo, until the app's own switch is used
   // who may use the app (security.js)
   login: { username: str(env.APP_USERNAME) || 'admin', password: str(env.APP_PASSWORD) },
   allowedHosts: list(env.ALLOWED_HOSTS),

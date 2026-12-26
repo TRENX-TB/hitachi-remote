@@ -79,7 +79,8 @@ if (!db.prepare("SELECT 1 FROM kv WHERE key = 'units.seeded'").get()) {
     ins.run('unit1', config.defaults.unit1Name, 1);
     ins.run('unit2', config.defaults.unit2Name, 2);
   }
-  db.prepare("INSERT INTO kv (key, value) VALUES ('units.seeded', 'true')").run();
+  // setup.fresh: a new install, with nothing to keep when it is set up (setup.js), and no old port to answer on (index.js)
+  db.prepare("INSERT INTO kv (key, value) VALUES ('units.seeded', 'true'), ('setup.fresh', 'true')").run();
 }
 // size: incremental auto-vacuum lets the file shrink again after old data is compacted or cleared
 if (db.pragma('auto_vacuum', { simple: true }) !== 2) { db.pragma('auto_vacuum = INCREMENTAL'); db.exec('VACUUM'); }

@@ -23,6 +23,7 @@ FROM node:26-alpine3.25
 LABEL org.opencontainers.image.title="Hitachi Remote" \
       org.opencontainers.image.description="Self-hosted remote control, temperature history and energy tracker for Hitachi air conditioners" \
       org.opencontainers.image.licenses="MIT" \
+      net.unraid.docker.webui="http://[IP]:[PORT:24726]/" \
       net.unraid.docker.icon="https://raw.githubusercontent.com/TRENX-TB/hitachi-remote/main/public/icon-512.png"
 
 # tini passes signals on, tzdata makes TZ work, su-exec is for starting as root (docker/entrypoint.sh).
@@ -33,10 +34,8 @@ RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 ENV NODE_ENV=production \
-    PORT=3000 \
     CONFIG_DIR=/config \
-    TZ=Etc/UTC \
-    MOCK_MODE=false
+    TZ=Etc/UTC
 
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -49,10 +48,10 @@ RUN chmod 755 /entrypoint.sh && mkdir -p /config && chown 99:100 /config
 # not root: 99:100 is "nobody:users", the owner of app data on Unraid
 USER 99:100
 VOLUME ["/config"]
-EXPOSE 3000
+EXPOSE 24726
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget -qO /dev/null "http://127.0.0.1:${PORT}/api/health" || exit 1
+  CMD wget -qO /dev/null "http://127.0.0.1:${PORT:-24726}/api/health" || wget -qO /dev/null "http://127.0.0.1:${TCP_PORT_24726:-24726}/api/health" || exit 1
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
 CMD ["node", "server/index.js"]

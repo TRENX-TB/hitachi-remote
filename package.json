@@ -1,6 +1,6 @@
 {
   "name": "hitachi-remote",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Self-hosted remote control, temperature history and energy tracker for Hitachi air conditioners",
   "main": "server/index.js",
   "private": true,
@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "dev": "MOCK_MODE=true CONFIG_DIR=./config node --watch server/index.js",
+    "dev": "CONFIG_DIR=./config node --watch server/index.js",
     "test": "node --test test/*.test.js",
     "build": "cd web && npm ci --ignore-scripts --no-audit --no-fund && python3 build.py kit/ios27-template.html src ../public/index.html"
   },

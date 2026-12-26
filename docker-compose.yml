@@ -1,5 +1,5 @@
-# docker compose up -d --build        then open http://localhost:3000
-# Settings come from .env (copy .env.example). Without one you get the demo.
+# docker compose up -d --build        then open http://localhost:24726
+# Settings come from .env (copy .env.example). You choose your air conditioners, or the demo, when you first open it.
 services:
   hitachi-remote:
     build: .
@@ -7,16 +7,15 @@ services:
     container_name: hitachi-remote
     restart: unless-stopped
     ports:
-      - "${HOST_PORT:-3000}:3000"
+      - "${HOST_PORT:-24726}:24726"
     volumes:
       - ${CONFIG_PATH:-hitachi-remote-data}:/config
     env_file:
       - path: .env
         required: false
     environment:
-      PORT: 3000
+      PORT: 24726
       CONFIG_DIR: /config
-      MOCK_MODE: ${MOCK_MODE:-true}
     # nothing in the container can be changed except the data folder, and it can't gain any rights
     read_only: true
     tmpfs:

@@ -10,8 +10,10 @@ const sensors = require('./sensors');
 const energy = require('./energy');
 const scheduler = require('./scheduler');
 const climate = require('./climate');
+const setup = require('./setup');
 const { guard } = require('./security');
 const fs = require('fs');
+const os = require('os');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const log = require('./log')('server');
@@ -62,7 +64,8 @@ app.get('/api/bootstrap', wrap(() => ({
   timers: scheduler.timers(),
   log: units.events(30),
   summary: energy.summary(),
-  server: { version: config.version, tz: config.tz, now: Date.now(), started, db: dbm.file, mockLocked: config.mockMode, subnet: require('./adapters/esphome').suggestSubnet() },
+  setup: setup.state(),
+  server: { version: config.version, tz: config.tz, now: Date.now(), started, db: dbm.file, mockLocked: false, subnet: require('./adapters/esphome').suggestSubnet() },
 })));
 
 let streams = 0;
@@ -155,6 +158,9 @@ app.get('/api/data', wrap(() => {
   return { file: dbm.file, bytes: size, energyHours: e.n, energySince: e.first ? e.first * 1000 : null, events: dbm.db.prepare('SELECT COUNT(*) n FROM events').get().n, ...climate.stats() };
 }));
 
+/* ---------- first-boot setup ---------- */
+app.post('/api/setup', wrap((req) => setup.complete(req.body || {})));
+
 /* ---------- settings ---------- */
 app.get('/api/settings', wrap(() => settings.publicView()));
 /* ---------- outdoor weather ---------- */
@@ -169,7 +175,8 @@ app.put('/api/settings', wrap(async (req) => {
   const after = settings.update(req.body || {});
   const connKeys = ['backend', 'aircloud', 'ha', 'mqtt', 'esphome', 'units', 'pollSeconds'];
   if (connKeys.some((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))) {
-    units.logEvent(null, 'system', `Connection changed to ${after.backend}`);
+    if (before.demo !== after.demo) units.logEvent(null, 'system', `Demo Mode ${after.demo ? 'on' : 'off'}`);
+    else units.logEvent(null, 'system', `Connection changed to ${settings.connections(after).map((c) => c.backend).join(' and ')}`);
     await units.startAdapter();
   }
   if (JSON.stringify(before.weather) !== JSON.stringify(after.weather)) await weather.refresh();
@@ -181,7 +188,7 @@ app.post('/api/connection/test', wrap(async (req) => {
   const cur = settings.get();
   const b = settings.clean(req.body);
   const merge = (a, p) => { const o = { ...a }; for (const [k, v] of Object.entries(p || {})) if (v !== '' && v != null) o[k] = v; return o; };
-  const s = { ...cur, backend: b.backend || cur.backend, aircloud: merge(cur.aircloud, b.aircloud), ha: merge(cur.ha, b.ha), mqtt: merge(cur.mqtt, b.mqtt) };
+  const s = { ...cur, backend: b.backend || cur.connection, aircloud: merge(cur.aircloud, b.aircloud), ha: merge(cur.ha, b.ha), mqtt: merge(cur.mqtt, b.mqtt) };
   if (b.aircloud && Array.isArray(b.aircloud.accounts)) s.aircloud.accounts = settings.fillAccounts(b.aircloud.accounts, cur.aircloud.accounts);
   return units.test(s);
 }));
@@ -216,7 +223,7 @@ function sendPage(req, res) {
   if (p.gz && /\bgzip\b/.test(enc)) return res.set('Content-Encoding', 'gzip').end(p.gz);
   res.end(p.raw);
 }
-app.get(['/', '/index.html'], sendPage);
+app.get(['/', '/index.html', '/setup'], setup.redirect, sendPage);
 app.use(express.static(pub, {
   index: false,
   // pictures are requested with a version (?v=…) that changes when they do, so they can be kept for good
@@ -226,8 +233,26 @@ app.use((req, res) => (req.path.startsWith('/api/') ? res.status(404).json({ err
 app.use((e, req, res, next) => sendError(req, res, /^entity\./.test(e.type || '') ? Object.assign(new Error('That request can’t be read'), { status: e.status }) : e));
 
 /* ---------- start ---------- */
+/* Open every port the app may be looked for at. One that is taken is no problem as long as another opens. */
+async function listen() {
+  const old = config.oldPort && !dbm.kvGet('setup.fresh', false) ? [config.oldPort] : [];
+  const servers = [];
+  for (const port of new Set([...config.ports, ...old])) {
+    try { servers.push(await new Promise((resolve, reject) => { const s = app.listen(port, (e) => (e ? reject(e) : resolve(s))); })); }
+    catch (e) { log.warn(`port ${port}: ${e.code === 'EADDRINUSE' ? 'already in use' : e.message}`); }
+  }
+  if (!servers.length) throw new Error('No port could be opened. Set another one in PORT');
+  for (const s of servers) { s.keepAliveTimeout = 75000; s.headersTimeout = 80000; }   // the phone keeps its connection open between taps: no new handshake per command
+  const port = servers[0].address().port;
+  const own = Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${port}`);
+  log.info(`listening on ${servers.map((s) => `:${s.address().port}`).join(' and ')}${own.length ? ` · with a network address of its own (br0, host), open ${own.join(' or ')}` : ''}`);
+  setTimeout(page.compress, 500).unref();   // once start-up has settled
+  return servers;
+}
+
 (async () => {
-  log.info(`Hitachi Remote ${config.version} · TZ ${config.tz} · data ${dbm.file}${config.mockMode ? ' · MOCK_MODE' : ''}${config.login.password ? ' · login on' : ''}`);
+  log.info(`Hitachi Remote ${config.version} · TZ ${config.tz} · data ${dbm.file}${config.login.password ? ' · login on' : ''}`);
+  const servers = await listen();   // first of all, so the page opens whatever happens to a connection
   await units.startAdapter();
   units.startSampling();
   sensors.start(() => { units.bus.emit('event', 'sensors', sensors.status()); units.views().forEach((v) => units.bus.emit('event', 'unit', v)); });
@@ -235,13 +260,11 @@ app.use((e, req, res, next) => sendError(req, res, /^entity\./.test(e.type || ''
   scheduler.start();
   const tidy = () => { try { const n = climate.compact(); if (n) log.info(`compacted ${n} old 5-minute readings into hourly rows`); } catch (e) { log.warn('compact:', e.message); } };
   tidy(); setInterval(tidy, 6 * 3600e3);
-  const server = app.listen(config.port, () => { log.info(`listening on :${config.port}`); setTimeout(page.compress, 500).unref(); });   // compress once start-up has settled
-  server.keepAliveTimeout = 75000; server.headersTimeout = 80000;   // the phone keeps its connection open between taps: no new handshake per command
   const shutdown = async (sig) => {
     log.info(`${sig} received, shutting down`);
     scheduler.stop();
     try { await units.stop(); } catch (e) {}
-    server.close();
+    servers.forEach((s) => s.close());
     dbm.close();
     process.exit(0);
   };

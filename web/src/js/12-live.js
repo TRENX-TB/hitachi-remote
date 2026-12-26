@@ -27,6 +27,7 @@ function applyBoot(b, cached) {
   if (!cached && LG.screen === 'settings') renderData();
   renderNames(); SLOTS.forEach(renderUnit); updateBadge(); renderConn(); renderSchedules(); renderHistory(); renderSummary(); renderEnergy();
   if (cached) return;
+  if (b.setup && b.setup.needed) { if (LG.screen !== 'setup') startSetup(b.setup); return; }
   if (LG.screen === 'energy') loadEnergy();
   if (LG.screen === 'home') loadQuick(true);
   loadWeather(); loadSensors();

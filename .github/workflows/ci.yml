@@ -69,11 +69,18 @@ jobs:
           cache-to: type=gha,mode=max
       - name: It starts, locked down, and isn't root
         run: |
-          docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true -e MOCK_MODE=true hitachi-remote:ci
+          docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true -p 24726:24726 hitachi-remote:ci
           for i in $(seq 1 30); do s=$(docker inspect -f '{{.State.Health.Status}}' app); [ "$s" = healthy ] && break; sleep 2; done
           docker logs app
           test "$s" = healthy
           test "$(docker exec app id -u)" = 99
+          test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:24726/)" = "302 http://localhost:24726/setup"
+      - name: It answers on an address of its own, as on Unraid's br0
+        run: |
+          docker network create --subnet 172.30.9.0/24 own
+          docker run -d --name br0 --network own --ip 172.30.9.6 -e TCP_PORT_24726=8123 hitachi-remote:ci
+          for port in 24726 8123; do curl -sf --retry 20 --retry-connrefused --retry-delay 1 "http://172.30.9.6:$port/api/health"; done
+          docker logs br0
       - name: Scan for known vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

@@ -188,4 +188,6 @@ function clearDemoHistory() {
   return n;
 }
 
-module.exports = { clearDemoHistory, sample, estimateWatts, series, today, summary, recalculateCosts, csv, seedDemoHistory };
+const isDemo = () => kvGet('energy.demo', false);
+
+module.exports = { isDemo, clearDemoHistory, sample, estimateWatts, series, today, summary, recalculateCosts, csv, seedDemoHistory };

@@ -1,11 +1,11 @@
 /* ------------------------------ connection pill ------------------------------ */
 function renderConn() {
   const c = S.conn || {};
-  const st = c.state;
+  const st = c.state, via = (c.parts ? c.parts.map((p) => BACKEND[p.backend]).join(' + ') : BACKEND[c.backend]) || 'Not set up';
   setClass($i('status-dot'), `dot ${st === 'connected' ? '' : st === 'error' ? 'red' : 'off'}`.trim());
   setAttr($i('nav-status-pill'), 'title', `${BACKEND[c.backend] || 'Connection'}: ${st === 'connected' ? 'connected' : st === 'error' ? (c.message || 'offline') : 'connecting'}`);
   renderUnitPicker();
-  setText($i('set-conn-sub'), `${BACKEND[c.backend] || '—'} · ${st === 'connected' ? 'connected' : st === 'error' ? (c.message || 'error') : 'connecting'}`);
+  setText($i('set-conn-sub'), `${via} · ${st === 'connected' ? 'connected' : st === 'error' ? (c.message || 'error') : 'connecting'}`);
   setText($i('cn-status'), st === 'connected' ? (c.message || 'Connected') : st === 'error' ? (c.message || 'Error') : 'Connecting…');
   setClass($i('cn-status'), `row-value truncate ${st === 'connected' ? 'ok' : st === 'error' ? 'bad' : ''}`.trim());
 }

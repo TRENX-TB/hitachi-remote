@@ -37,9 +37,10 @@ Assistant) · Open-Meteo weather · Docker, Docker Compose and Unraid
   follows what the unit is doing.
 - **Made for iPhone, iPad and desktop:** a floating tab bar at the bottom on a phone; tabs along the top and cards side by side
   on an iPad or computer. Add it to your home screen and it opens like an app.
+- **A setup page** on the first start. Each air conditioner can use a different connection.
 - **A demo** with two pretend units and a year of history, so you can try it without an air conditioner.
 
-It connects through any one of these:
+Each air conditioner connects through one of these:
 
 | | Local? | Needs |
 |---|---|---|
@@ -57,22 +58,22 @@ You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or newe
 ```bash
 git clone https://github.com/TRENX-TB/hitachi-remote.git
 cd hitachi-remote
-cp .env.example .env          # optional: without it you get the demo in UTC
+cp .env.example .env          # optional: your time zone goes in here
 docker compose up -d --build
 ```
 
-Open `http://localhost:3000`, or `http://YOUR-SERVER:3000` from another device.
+Open `http://localhost:24726`, or `http://YOUR-SERVER:24726` from another device.
 
-To use your own units, set `MOCK_MODE=false` and `TZ` in `.env`, run `docker compose up -d` again, then open
-**More → Connection** in the app.
+The first time, a setup page asks for your air conditioners and how to reach each one, or starts the demo. Everything can be changed
+later under **More**, including **Demo Mode** (More → Connection).
 
 ### Docker without Compose
 
 ```bash
 docker build -t hitachi-remote .
 docker run -d --name hitachi-remote --restart unless-stopped \
-  -p 3000:3000 -v hitachi-remote-data:/config \
-  -e TZ=Europe/London -e MOCK_MODE=true \
+  -p 24726:24726 -v hitachi-remote-data:/config \
+  -e TZ=Europe/London \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   hitachi-remote
 ```
@@ -88,8 +89,13 @@ cp unraid/hitachi-remote.xml /boot/config/plugins/dockerMan/templates-user/my-hi
 ```
 
 Then **Docker → Add Container → Template → hitachi-remote**, check the port, the appdata folder and the time zone, and **Apply**.
+
+**On br0 (a custom network)** the container has an IP address of its own, and Unraid ignores the port mapping. Give it a **Fixed IP
+address** that nothing else uses, outside your router's DHCP range, and open `http://THAT-IP:24726`, not your server's address. The
+container's log shows the address. Unraid itself usually can't reach br0 containers, so there use the icon from this repository.
+
 Its icon on the Docker page comes from this repository. To load it from the app itself instead, set **Icon URL** (Advanced View) to
-`http://YOUR-SERVER:3000/icon-512.png`.
+`http://YOUR-SERVER:24726/icon-512.png`.
 
 ### On a phone
 
@@ -109,15 +115,13 @@ The app is made for a home network. Out of the box **anyone on that network can 
 
 ## Settings
 
-All optional. With Compose they go in `.env`; with `docker run`, use `-e NAME=value`. What you save in the app wins over them,
-except `MOCK_MODE=true`, which always gives the demo.
+All optional. With Compose they go in `.env`; with `docker run`, use `-e NAME=value`. What you save in the app wins over them.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `HOST_PORT` | `3000` | Where to open the app; `127.0.0.1:3000` keeps it to this machine. Compose only |
+| `HOST_PORT` | `24726` | Where to open the app; `127.0.0.1:24726` keeps it to this machine. Compose only |
 | `CONFIG_PATH` | a volume | A folder for the data instead of a volume. Compose only |
 | `TZ` | `Etc/UTC` | Time zone of schedules, timers and charts |
-| `MOCK_MODE` | `true` in Compose, else `false` | The demo |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | **Who may use it** | | |
 | `APP_PASSWORD`, `APP_USERNAME` | none, `admin` | Ask for a login |
@@ -145,7 +149,7 @@ except `MOCK_MODE=true`, which always gives the demo.
 | `WEATHER_MODE` | `fallback` | `off`, `fallback` (units that don't report an outdoor temperature) or `always` |
 | `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_PLACE` | none | Your town |
 | **Rarely needed** | | |
-| `PORT`, `CONFIG_DIR` | `3000`, `/config` | Inside the container |
+| `PORT`, `CONFIG_DIR` | `24726`, `/config` | Inside the container |
 | `PUID`, `PGID`, `UMASK` | `99`, `100`, `002` | Owner of the files, when started as root: see below |
 | `AIRCLOUD_API`, `AIRCLOUD_WSS`, `WEATHER_API_URL`, `WEATHER_GEO_URL` | the real ones | Other service addresses, for testing |
 
@@ -286,7 +290,7 @@ unraid/                 template for Unraid
 Dockerfile, docker-compose.yml, .env.example
 ```
 
-`npm ci && npm run dev` starts it on `http://localhost:3000` with pretend units. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest,
+`npm ci && npm run dev` starts it on `http://localhost:24726`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest,
 and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 ## Sources and dependencies

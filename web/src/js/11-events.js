@@ -222,11 +222,25 @@ $i('rt-recalc').addEventListener('click', (e) => confirmTap(e.currentTarget, 'Ta
 
 // connection
 $i('cn-backend').addEventListener('change', showConnGroup);
+$i('cn-demo').addEventListener('click', async () => {
+  LG.haptic();
+  const on = !S.settings.demo;
+  setSwitch($i('sw-demo'), on);
+  try { S.settings = await api('PUT', '/api/settings', { demo: on }); S.en.data = S.cl.data = null; renderConnForm(); refreshAllUnits(); LG.toast(on ? 'Demo Mode is on' : 'Demo Mode is off', 'ok'); }
+  catch (e) { setSwitch($i('sw-demo'), !on); fail(e); }
+});
+$i('unit-provider').addEventListener('change', async (e) => {
+  LG.haptic();
+  const slot = unitScreenSlot, p = e.target.value;
+  if (!p) return;
+  try { S.settings = await api('PUT', '/api/settings', { units: { [slot]: { backend: p } } }); renderUnitScreen(); LG.toast(`${nm(slot)} now uses ${PROVIDER[p].name}`, 'ok'); }
+  catch (err) { fail(err); renderUnitScreen(); }
+});
 $i('cn-test').addEventListener('click', async (e) => {
   LG.haptic();
   const btn = e.currentTarget; btn.disabled = true; setText(btn.lastChild, 'Testing…');
   try {
-    const r = await api('POST', '/api/connection/test', connPayload());
+    const r = await api('POST', '/api/connection/test', { ...connPayload(), backend: $i('cn-backend').value });
     setHTML($i('dl-devices'), (r.devices || []).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(''));
     setHTML($i('dl-sensors'), (r.sensors || []).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}${d.unit ? ` (${esc(d.unit)})` : ''}</option>`).join(''));
     const bad = (r.accounts || []).filter((a) => !a.ok), n = (r.devices || []).length;
@@ -238,7 +252,7 @@ $i('cn-test').addEventListener('click', async (e) => {
 });
 $i('cn-save').addEventListener('click', async () => {
   LG.haptic();
-  try { S.settings = await api('PUT', '/api/settings', connPayload()); renderConnForm(); LG.toast('Saved · connecting…', 'ok'); } catch (e) { fail(e); }
+  try { S.settings = await api('PUT', '/api/settings', connPayload()); renderConnForm(providersInUse().length > 1 && $i('cn-backend').value); LG.toast('Saved · connecting…', 'ok'); } catch (e) { fail(e); }
 });
 
 // schedule editor

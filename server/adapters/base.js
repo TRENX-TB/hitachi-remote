@@ -69,7 +69,18 @@ class Adapter extends EventEmitter {
   async test() { return { ok: true, devices: [] }; }
 }
 
+/* nothing chosen yet */
+class NoAdapter extends Adapter {
+  constructor(settings, log, slots) { super('none', settings, log, slots); }
+  async start() {
+    this.setStatus('error', 'Choose a connection under More → Connection');
+    for (const slot of this.slots) this.publish(slot, { online: false });
+  }
+  async command() { throw new Error('Choose a connection first, under More → Connection'); }
+  async test() { throw new Error('Choose a connection first'); }
+}
+
 const lc = (v) => String(v ?? '').toLowerCase();
 const clampNum = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
 
-module.exports = { Adapter, MODES, FANS, SWINGS, CLIMATE_MODES, compressorOf, lc, clampNum };
+module.exports = { Adapter, NoAdapter, MODES, FANS, SWINGS, CLIMATE_MODES, compressorOf, lc, clampNum };

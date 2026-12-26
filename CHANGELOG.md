@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0
+
+- **A setup page on the first start** (`/setup`): add your air conditioners, choose how each one is connected, sign in and pick which
+  device it is, or start the demo.
+- **Each air conditioner can use its own connection**, e.g. one through airCloud Go and one through Home Assistant: on its page, **Connect via**.
+- **Demo Mode is a switch in the app** (More → Connection). It keeps your connection and your own history. `MOCK_MODE` is gone from the
+  files here; a container that still sets it starts in the demo until the switch is used.
+- **The port is now 24726** instead of 3000, which many other apps use.
+- **Unraid's br0:** "Web UI Port" now works there, the log shows the address to open, and the page opens before the connections start.
+- More has links to the project on GitHub.
+
+**Updating from an earlier version**
+- Your units, settings and history are kept, and there is no setup page if a connection is already set up.
+- The app still answers on port 3000 as well, so your container's port mapping and bookmarks keep working.
+
 ## 1.5.1
 
 - A new unit is drawn face on. Units you already have keep their angle: change it under **More → Air Conditioners → (unit) → Facing**.

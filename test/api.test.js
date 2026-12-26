@@ -87,8 +87,9 @@ test('.env.example lists every setting the server reads, and the README explains
   const root = path.join(__dirname, '..');
   const sources = ['server', 'server/adapters'].flatMap((d) => fs.readdirSync(path.join(root, d)).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(root, d, f), 'utf8')));
   const read = new Set(sources.flatMap((s) => [...s.matchAll(/env(?:\.([A-Z][A-Z0-9_]+)|\[`UNIT\$\{n\}_([A-Z_]+)`\])/g)].map((m) => m[1] || `UNIT1_${m[2]}`)));
+  // MOCK_MODE is only read for containers from before 1.6
   const listed = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
-  const missing = [...read].filter((k) => !new RegExp(`^#? ?${k}=`, 'm').test(listed));
+  const missing = [...read].filter((k) => k !== 'MOCK_MODE' && !new RegExp(`^#? ?${k}=`, 'm').test(listed));
   assert.deepEqual(missing, []);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const names = [...listed.matchAll(/^#? ?([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1].replace(/^UNIT2_/, 'UNIT1_'));
