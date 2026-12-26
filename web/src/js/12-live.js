@@ -21,12 +21,13 @@ function applyBoot(b, cached) {
   S.units = {}; b.units.forEach((u) => { S.units[u.slot] = u; });
   SLOTS = b.units.map((u) => u.slot);
   if (!SLOTS.includes(S.sel)) { S.sel = SLOTS[0]; store('sel', S.sel); }
-  Object.assign(S, { conn: b.connection, settings: b.settings, schedules: b.schedules, timers: b.timers, log: b.log, summary: b.summary, server: b.server });
+  Object.assign(S, { conn: b.connection, settings: b.settings, schedules: b.schedules, timers: b.timers, log: b.log, summary: b.summary, server: b.server, update: b.update });
   setText($i('ab-version'), b.server.version); setText($i('ab-tz'), b.server.tz); setText($i('ab-db'), b.server.db);
   if (!cached && LG.screen === 'history') loadClimate();
   if (!cached && LG.screen === 'settings') renderData();
   renderNames(); SLOTS.forEach(renderUnit); updateBadge(); renderConn(); renderSchedules(); renderHistory(); renderSummary(); renderEnergy();
   if (cached) return;
+  renderUpdate();
   if (b.setup && b.setup.needed) { if (LG.screen !== 'setup') startSetup(b.setup); return; }
   if (LG.screen === 'energy') loadEnergy();
   if (LG.screen === 'home') loadQuick(true);
@@ -46,6 +47,7 @@ function connectStream() {
   es.addEventListener('timers', (e) => { S.timers = JSON.parse(e.data); LG.whenIdle(renderTimers); });
   es.addEventListener('schedules', (e) => { S.schedules = JSON.parse(e.data); LG.whenIdle(renderSchedules); });
   es.addEventListener('settings', (e) => { S.settings = JSON.parse(e.data); LG.whenIdle(() => { renderEnergy(); renderConn(); renderUnitRows(); renderEspUnits(); }); });
+  es.addEventListener('update', (e) => { S.update = JSON.parse(e.data); LG.whenIdle(renderUpdate); });
   es.addEventListener('log', (e) => { S.log.unshift(JSON.parse(e.data)); S.log = S.log.slice(0, 50); LG.whenIdle(renderHistory); });
   es.onerror = () => { S.conn = { ...S.conn, state: 'connecting' }; renderConn(); };
 }

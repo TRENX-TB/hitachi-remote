@@ -268,11 +268,15 @@ const setName = (slot, name) => { db.prepare('UPDATE units SET name = ? WHERE sl
 const setTempStep = (slot, step) => save(slot, 'temp_step', Number(step) === 1 ? 1 : 0.5);
 /* which way the picture of the unit faces on the Remote: left, front or right */
 const setFacing = (slot, facing) => save(slot, 'facing', oneOf(FACINGS, facing, 'Facing must be left, front or right'));
+/* all of it at once, from a backup; what isn't known is left as it is on a new unit */
+function setLook(slot, { tempStep, facing, swingSpeed }) {
+  db.prepare('UPDATE units SET temp_step = ?, facing = ?, swing_speed = ? WHERE slot = ?').run(tempStep === 1 ? 1 : 0.5, FACINGS.includes(facing) ? facing : 'front', SWING_SPEEDS.includes(swingSpeed) ? swingSpeed : 'normal', slot);
+}
 /* how fast the flap swings in the app's picture of the unit (the unit itself sets its own pace) */
 const setSwingSpeed = (slot, speed) => save(slot, 'swing_speed', oneOf(SWING_SPEEDS, speed, 'Swing speed must be slow, normal or fast'));
 
 module.exports = {
-  slots, addUnit, addUnits, removeUnit, create: createUnit, erase, setName, reload: unitsChanged, bus, views, view, startAdapter, startSampling, connection, command, frostWash, rename, setTempStep, setFacing, setSwingSpeed, logEvent,
+  slots, addUnit, addUnits, removeUnit, create: createUnit, erase, setName, setLook, reload: unitsChanged, bus, views, view, startAdapter, startSampling, connection, command, frostWash, rename, setTempStep, setFacing, setSwingSpeed, logEvent,
   events: (n = 50) => listEvents.all(n),
   test: async (s) => { const a = createAdapter(s, slots()); try { return await a.test(); } finally { try { await a.stop(); } catch (e) {} } },
   stop: async () => { clearInterval(sampleTimer); for (const a of adapters) await a.stop(); },

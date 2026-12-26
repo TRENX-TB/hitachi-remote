@@ -38,6 +38,8 @@ Assistant) · Open-Meteo weather · Docker, Docker Compose and Unraid
 - **Made for iPhone, iPad and desktop:** a floating tab bar at the bottom on a phone; tabs along the top and cards side by side
   on an iPad or computer. Add it to your home screen and it opens like an app.
 - **A setup page** on the first start. Each air conditioner can use a different connection.
+- **Backup and reset:** export your history, names and schedules to a file and import them again; run the setup again, or erase everything.
+- **Tells you about new versions** (and can be told not to). It never updates itself.
 - **A demo** with two pretend units and a year of history, so you can try it without an air conditioner.
 
 Each air conditioner connects through one of these:
@@ -121,7 +123,7 @@ All optional. With Compose they go in `.env`; with `docker run`, use `-e NAME=va
 |---|---|---|
 | `HOST_PORT` | `24726` | Where to open the app; `127.0.0.1:24726` keeps it to this machine. Compose only |
 | `CONFIG_PATH` | a volume | A folder for the data instead of a volume. Compose only |
-| `TZ` | `Etc/UTC` | Time zone of schedules, timers and charts |
+| `TZ` | `Etc/UTC` | Time zone of schedules, timers and charts, until one is chosen in the app |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | **Who may use it** | | |
 | `APP_PASSWORD`, `APP_USERNAME` | none, `admin` | Ask for a login |
@@ -151,7 +153,7 @@ All optional. With Compose they go in `.env`; with `docker run`, use `-e NAME=va
 | **Rarely needed** | | |
 | `PORT`, `CONFIG_DIR` | `24726`, `/config` | Inside the container |
 | `PUID`, `PGID`, `UMASK` | `99`, `100`, `002` | Owner of the files, when started as root: see below |
-| `AIRCLOUD_API`, `AIRCLOUD_WSS`, `WEATHER_API_URL`, `WEATHER_GEO_URL` | the real ones | Other service addresses, for testing |
+| `AIRCLOUD_API`, `AIRCLOUD_WSS`, `UPDATE_URL`, `WEATHER_API_URL`, `WEATHER_GEO_URL` | the real ones | Other service addresses, for testing |
 
 `UNIT2_…` works like `UNIT1_…` everywhere. More units are added in the app.
 
@@ -159,6 +161,9 @@ All optional. With Compose they go in `.env`; with `docker run`, use `-e NAME=va
 
 Everything is in one file, `data.db`, in `/config`: names, settings, schedules, readings and energy use. To back it up, stop the
 container and copy the folder or volume.
+
+**More → Export Backup** saves the names, history, schedules, rates and time zone as a file you can import on another server. It never
+holds passwords, tokens, logins or addresses.
 
 The app runs as the user `99:100`, not as root. A volume needs nothing. **A folder of your own must belong to that user:**
 
@@ -171,6 +176,9 @@ and stops being root before the app starts: `docker run --user 0:0 -e PUID=1000 
 `--security-opt` (in Compose: `user: "0:0"`, and remove those two).
 
 ## Updating
+
+**More → Software Update** shows whether there is a newer version, and what is new in it. The container can't update itself, on purpose:
+it has no rights over Docker.
 
 **The app:**
 
@@ -286,6 +294,7 @@ public/                 what the browser gets; index.html is built from web/
 web/                    the page's source and its build script
 test/                   npm test
 tools/render-unit/      the 3D scene the unit's pictures come from
+tools/world-map/        makes the time zone map
 unraid/                 template for Unraid
 Dockerfile, docker-compose.yml, .env.example
 ```
@@ -316,6 +325,8 @@ and [CHANGELOG.md](CHANGELOG.md) what changed.
 - [Home Assistant](https://www.home-assistant.io): climate entities and room sensors, with its
   [Tuya integration](https://www.home-assistant.io/integrations/tuya/)
 - [Open-Meteo](https://open-meteo.com): weather and town search
+- [Natural Earth](https://www.naturalearthdata.com) (through [world-atlas](https://github.com/topojson/world-atlas)) and the
+  [time zone database](https://www.iana.org/time-zones): the time zone map, both public domain
 - [liquid_prism](https://github.com/rehmatsg/liquid_prism), [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets)
   and [liquidum](https://github.com/mohamedalsamrai/liquidum): the glass effect
 

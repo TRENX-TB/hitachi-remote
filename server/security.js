@@ -51,7 +51,7 @@ function counter(ms) {   // how often each key was seen in the current window
   };
 }
 const PER_MINUTE = 600, COSTLY_PER_MINUTE = 60, WRONG_LOGINS = 10;
-const COSTLY = /^\/api\/(esphome\/scan|connection\/test|sensors\/list|weather\/(search|refresh)|energy\/recalculate|data\/clear|(energy|climate)\/export\.csv)\/?$/i;
+const COSTLY = /^\/api\/(esphome\/scan|connection\/test|sensors\/list|weather\/(search|refresh)|energy\/recalculate|data\/clear|backup|reset|setup|update\/check|(energy|climate)\/export\.csv)\/?$/i;
 const requests = counter(60e3), costly = counter(60e3), wrong = counter(5 * 60e3);
 
 /* ---------- headers ---------- */

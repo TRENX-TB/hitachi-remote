@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+
+- **Time zone:** choose it in the setup or under More, on a map with a pin or from a list. It starts as your phone's or computer's own.
+  Schedules follow at once, without a restart. Until you choose one, the container's TZ is used, as before.
+- **Software Update** (More): shows whether there is a newer version and what is new. Your server looks once a day; you can turn that off.
+- **Backup:** export the names, history, schedules, rates and time zone to a file, and import them here or on a new install. Never with
+  passwords, tokens or logins. Importing only adds what isn't there yet.
+- **Reset:** start the setup again with everything kept, or erase everything, including saved passwords.
+
 ## 1.6.0
 
 - **A setup page on the first start** (`/setup`): add your air conditioners, choose how each one is connected, sign in and pick which

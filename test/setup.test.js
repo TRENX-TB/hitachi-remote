@@ -21,7 +21,7 @@ test('a new install leads to the setup page, once', async (t) => {
   let r = await app.get('/');
   assert.equal(r.status, 302); assert.equal(r.headers.location, '/setup');
   assert.equal((await app.get('/setup')).status, 200);
-  assert.deepEqual((await app.get('/api/bootstrap')).json.setup, { needed: true, demo: false, units: [] });
+  assert.deepEqual((await app.get('/api/bootstrap')).json.setup, { needed: true, again: false, demo: false, units: [] });
 
   // a mistake changes nothing
   for (const bad of [{}, { units: [] }, { units: [{ name: ' ', provider: 'mqtt', link: 'a/b' }] }, { units: [{ name: 'A', provider: 'x' }] }, { units: [{ name: 'A', provider: 'esphome' }] }, { ...MIX, ha: { url: 'http://127.0.0.1:1' } }]) {

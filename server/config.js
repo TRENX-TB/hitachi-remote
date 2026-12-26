@@ -57,6 +57,7 @@ const config = {
   trustProxy: num(env.TRUST_PROXY, 0),            // how many reverse proxies stand in front of the app
   // Default backend when nothing has been saved from the UI: mock | esphome | aircloud | homeassistant | mqtt
   backend: str(env.BACKEND, '').toLowerCase(),
+  updateUrl: str(env.UPDATE_URL) || 'https://raw.githubusercontent.com/TRENX-TB/hitachi-remote/main',
   pollSeconds: Math.max(5, num(env.POLL_INTERVAL, 30)),
   aircloud: {
     email: str(env.AIRCLOUD_EMAIL),

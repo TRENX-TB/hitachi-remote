@@ -249,3 +249,19 @@ html[data-accent="orange"]   { --lit: 254 192 128; --ink: 118 69 0; }
 html[data-accent="yellow"]   { --lit: 250 216 111; --ink: 97 78 0; }
 html[data-accent="teal"]     { --lit: 69 225 250; --ink: 3 84 96; }
 html[data-accent="graphite"] { --lit: 207 209 214; --ink: 75 77 84; }
+
+/* ============================== time zone map (15-time-zone.js) ============================== */
+.tz-map { position: relative; aspect-ratio: 3600 / 1600; overflow: hidden; touch-action: none; cursor: crosshair; background: rgba(48,176,199,.14); }
+.tz-map > svg { display: block; width: 100%; height: 100%; }
+.tz-land { fill: var(--label3); }
+.tz-dots { fill: none; stroke: var(--label2); stroke-width: 1.6px; stroke-linecap: round; }
+.tz-pin { position: absolute; width: 24px; height: 32px; margin: -31px 0 0 -12px; pointer-events: none; transform-origin: 50% 100%; transition: transform .35s var(--spring); filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.tz-pin.held { transform: translateY(-2px) scale(1.15); }
+.tz-pin path { fill: rgb(var(--ios-red)); stroke: #fff; stroke-width: 1.5; } .tz-pin circle { fill: #fff; }
+.tz-zoom { position: absolute; left: 10px; bottom: 10px; width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; background: var(--cell); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.tz-zoom [data-icon], .tz-zoom svg { width: 18px; height: 18px; }
+.tz-map + .row { cursor: pointer; }
+.row-sub.is-new { color: rgb(var(--ios-orange)); }
+input.native-select[type="file"] { cursor: pointer; font-size: 0; }
+input.native-select[type="file"]::file-selector-button { cursor: pointer; }
+.big-btn:disabled { opacity: .5; }

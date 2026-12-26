@@ -11,6 +11,9 @@ const energy = require('./energy');
 const scheduler = require('./scheduler');
 const climate = require('./climate');
 const setup = require('./setup');
+const zone = require('./timezone');
+const updates = require('./updates');
+const backup = require('./backup');
 const { guard } = require('./security');
 const fs = require('fs');
 const os = require('os');
@@ -25,7 +28,9 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', config.trustProxy);
 app.use(guard(html.toString()));
-app.use(express.json({ limit: '256kb' }));
+// requests are small, except a backup that is imported
+const small = express.json({ limit: '256kb' }), large = express.json({ limit: '32mb' });
+app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/backup' ? large : small)(req, res, next));
 
 // answers are small; the larger ones (history, the first-screen bundle) are gzipped, which matters over a VPN or mobile data
 const sendJson = (req, res, out) => {
@@ -65,7 +70,8 @@ app.get('/api/bootstrap', wrap(() => ({
   log: units.events(30),
   summary: energy.summary(),
   setup: setup.state(),
-  server: { version: config.version, tz: config.tz, now: Date.now(), started, db: dbm.file, mockLocked: false, subnet: require('./adapters/esphome').suggestSubnet() },
+  update: updates.status(),
+  server: { version: config.version, tz: zone.current(), containerTz: config.tz, now: Date.now(), started, db: dbm.file, mockLocked: false, subnet: require('./adapters/esphome').suggestSubnet() },
 })));
 
 let streams = 0;
@@ -159,7 +165,22 @@ app.get('/api/data', wrap(() => {
 }));
 
 /* ---------- first-boot setup ---------- */
-app.post('/api/setup', wrap((req) => setup.complete(req.body || {})));
+app.post('/api/setup', wrap(async (req) => { const out = await setup.complete(req.body || {}); follow(); return out; }));
+app.post('/api/reset', wrap(async (req) => { const out = await setup.reset(req.body || {}); follow(); await weather.refresh(); return out; }));
+/* after a change of time zone or units: the schedules are planned again */
+function follow() { zone.apply(); scheduler.rebuild(); units.bus.emit('event', 'timers', scheduler.timers()); }
+
+/* ---------- backup ---------- */
+app.get('/api/backup', wrap((req, res) => {
+  const out = backup.make();
+  res.set('Content-Disposition', `attachment; filename="hitachi-remote-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  return out;
+}));
+app.post('/api/backup', wrap(async (req) => { const out = await backup.restore(req.body); follow(); return out; }));
+
+/* ---------- a newer version ---------- */
+app.get('/api/update', wrap(() => updates.status()));
+app.post('/api/update/check', wrap(() => updates.check()));
 
 /* ---------- settings ---------- */
 app.get('/api/settings', wrap(() => settings.publicView()));
@@ -179,6 +200,7 @@ app.put('/api/settings', wrap(async (req) => {
     else units.logEvent(null, 'system', `Connection changed to ${settings.connections(after).map((c) => c.backend).join(' and ')}`);
     await units.startAdapter();
   }
+  if (zone.apply()) { scheduler.rebuild(); units.logEvent(null, 'system', `Time zone changed to ${zone.current()}`); }
   if (JSON.stringify(before.weather) !== JSON.stringify(after.weather)) await weather.refresh();
   if (JSON.stringify([before.ha, before.units]) !== JSON.stringify([after.ha, after.units])) await sensors.refresh();
   units.bus.emit('event', 'settings', settings.publicView());
@@ -235,7 +257,7 @@ app.use((e, req, res, next) => sendError(req, res, /^entity\./.test(e.type || ''
 /* ---------- start ---------- */
 /* Open every port the app may be looked for at. One that is taken is no problem as long as another opens. */
 async function listen() {
-  const old = config.oldPort && !dbm.kvGet('setup.fresh', false) ? [config.oldPort] : [];
+  const old = config.oldPort && (!dbm.kvGet('setup.fresh', false) || dbm.kvGet('port.old', false)) ? [config.oldPort] : [];
   const servers = [];
   for (const port of new Set([...config.ports, ...old])) {
     try { servers.push(await new Promise((resolve, reject) => { const s = app.listen(port, (e) => (e ? reject(e) : resolve(s))); })); }
@@ -251,13 +273,14 @@ async function listen() {
 }
 
 (async () => {
-  log.info(`Hitachi Remote ${config.version} · TZ ${config.tz} · data ${dbm.file}${config.login.password ? ' · login on' : ''}`);
+  log.info(`Hitachi Remote ${config.version} · TZ ${zone.current()} · data ${dbm.file}${config.login.password ? ' · login on' : ''}`);
   const servers = await listen();   // first of all, so the page opens whatever happens to a connection
   await units.startAdapter();
   units.startSampling();
   sensors.start(() => { units.bus.emit('event', 'sensors', sensors.status()); units.views().forEach((v) => units.bus.emit('event', 'unit', v)); });
   weather.start(() => { units.bus.emit('event', 'weather', weather.status()); units.views().forEach((v) => units.bus.emit('event', 'unit', v)); });
   scheduler.start();
+  updates.start(() => units.bus.emit('event', 'update', updates.status()));
   const tidy = () => { try { const n = climate.compact(); if (n) log.info(`compacted ${n} old 5-minute readings into hourly rows`); } catch (e) { log.warn('compact:', e.message); } };
   tidy(); setInterval(tidy, 6 * 3600e3);
   const shutdown = async (sig) => {

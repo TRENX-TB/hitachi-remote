@@ -5,7 +5,8 @@
      data-flip="demo"            a row with a switch: true or false
      data-add="units"            adds blank.units() to that list                    data-remove="units.1"   takes one out
      data-do="find:aircloud"     calls the step's actions.find('aircloud', button)
-   A step: { title, text, body(data), next, check(data), actions }. check returns null, or { at: 'units.0.name', say: 'why not' }. */
+     data-file="restore"         a file input: calls the step's actions.restore(file)
+   A step: { title, text, body(data), next, check(data), actions, drawn(root, data) }. drawn is for parts that draw themselves. check returns null, or { at: 'units.0.name', say: 'why not' }. */
 function createWizard({ screen, title, data, blank = {}, steps, finish }) {
   const root = $i(`screen-${screen}`), back = $i('nav-back-btn');
   let at = 0, busy = false;
@@ -25,6 +26,7 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
     root.querySelectorAll('select').forEach(mirror);
     back.classList.toggle('hidden', at === 0);
     root.querySelector('[data-next]').disabled = busy;
+    if (s.drawn) s.drawn(root, data);
   }
   function go(n) {
     const forward = n > at;
@@ -58,6 +60,12 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
     const row = e.target.closest('.row'), err = row && (row.querySelector('.wiz-error') || (row.nextElementSibling && row.nextElementSibling.matches('.wiz-error') ? row.nextElementSibling : null));
     if (err) err.remove();
     if (e.target.tagName === 'SELECT') { LG.haptic(); mirror(e.target); if ('redraw' in e.target.dataset) draw(); }
+  });
+  root.addEventListener('change', async (e) => {
+    if (!e.target.dataset.file || !e.target.files[0]) return;
+    LG.haptic(); e.target.disabled = true;
+    try { await steps(data)[at].actions[e.target.dataset.file](e.target.files[0]); } catch (err) { fail(err); }
+    draw();
   });
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); next(); } });
   root.addEventListener('click', async (e) => {

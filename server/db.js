@@ -73,14 +73,26 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('units') WHERE name = 'swing_sp
 if (!db.prepare("SELECT 1 FROM pragma_table_info('units') WHERE name = 'facing'").get()) db.exec("ALTER TABLE units ADD COLUMN facing TEXT NOT NULL DEFAULT 'right'");
 if (!db.prepare("SELECT 1 FROM pragma_table_info('units') WHERE name = 'pos'").get()) db.exec('ALTER TABLE units ADD COLUMN pos INTEGER NOT NULL DEFAULT 0');
 // first run only: start with two units (they can be added and removed in the app afterwards)
-if (!db.prepare("SELECT 1 FROM kv WHERE key = 'units.seeded'").get()) {
+function seed() {
   if (!db.prepare('SELECT COUNT(*) n FROM units').get().n) {
     const ins = db.prepare("INSERT OR IGNORE INTO units (slot, name, pos, facing) VALUES (?, ?, ?, 'front')");
     ins.run('unit1', config.defaults.unit1Name, 1);
     ins.run('unit2', config.defaults.unit2Name, 2);
   }
   // setup.fresh: a new install, with nothing to keep when it is set up (setup.js), and no old port to answer on (index.js)
-  db.prepare("INSERT INTO kv (key, value) VALUES ('units.seeded', 'true'), ('setup.fresh', 'true')").run();
+  db.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES ('units.seeded', 'true'), ('setup.fresh', 'true')").run();
+}
+if (!db.prepare("SELECT 1 FROM kv WHERE key = 'units.seeded'").get()) seed();
+/* Back to a new install. The space is overwritten, so deleted passwords and readings can't be read back out of the file. */
+function wipe() {
+  const old = db.prepare("SELECT 1 FROM kv WHERE key = 'port.old'").get() || !db.prepare("SELECT 1 FROM kv WHERE key = 'setup.fresh'").get();
+  db.pragma('secure_delete = ON');
+  db.transaction(() => {
+    for (const t of ['units', 'kv', 'energy', 'climate', 'schedules', 'timers', 'events']) db.prepare(`DELETE FROM ${t}`).run();
+    seed();
+    if (old) db.prepare("INSERT INTO kv (key, value) VALUES ('port.old', 'true')").run();   // the container still has the old port mapped
+  })();
+  db.exec('VACUUM'); db.pragma('wal_checkpoint(TRUNCATE)');
 }
 // size: incremental auto-vacuum lets the file shrink again after old data is compacted or cleared
 if (db.pragma('auto_vacuum', { simple: true }) !== 2) { db.pragma('auto_vacuum = INCREMENTAL'); db.exec('VACUUM'); }
@@ -93,6 +105,7 @@ module.exports = {
   db,
   file,
   Error: Database.SqliteError,
+  wipe,
   slots: () => qSlots.all().map((r) => r.slot),   // the units, in the order they are shown
   kvGet(key, def) {
     const r = getKv.get(key);

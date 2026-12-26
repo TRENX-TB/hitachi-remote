@@ -14,10 +14,14 @@ function startSetup(from) {
   const pick = (path, options) => `<select class="native-select" data-bind="${path}"${path.endsWith('provider') ? ' data-redraw' : ''} aria-label="Choose">${options}</select>`;
   const using = (d) => Object.keys(PROVIDER).filter((p) => d.units.some((u) => u.provider === p));
 
+  const startUnit = (u) => ({ ...u, provider: u.provider || 'aircloud' });
+  const saved = (a) => ({ id: a.id, email: a.email, password: '', saved: a.passwordSet ? a.email : '' });   // saved: the email its password is kept for
+  const tz = from.again || !/^(Etc\/)?UTC$/.test(S.server.tz) ? S.server.tz : deviceZone() || S.server.tz;   // the container's, unless nobody has set it
   const data = {
-    demo: from.demo && !from.units.length,
-    units: from.units.length ? from.units.map((u) => ({ ...u, provider: u.provider || 'aircloud' })) : [{ name: '', provider: 'aircloud', link: '' }],
-    accounts: [{ email: st.aircloud.email || '', password: '' }],
+    timezone: tz,
+    demo: from.demo && (from.again || !from.units.length),
+    units: from.units.length ? from.units.map(startUnit) : [{ name: '', provider: 'aircloud', link: '' }],
+    accounts: [saved(st.aircloud), ...(st.aircloud.accounts || []).map(saved)],
     ha: { url: st.ha.url || '', token: '' },
     mqtt: { url: st.mqtt.url || '', username: st.mqtt.username || '', password: '' },
     esphome: { subnet: st.esphome.subnet || S.server.subnet || '', username: st.esphome.username || '', password: '' },
@@ -28,7 +32,7 @@ function startSetup(from) {
   };
   /* the answers in the shape the server takes them */
   const logins = (d) => {
-    const [first, ...more] = d.accounts, use = using(d);
+    const [first, ...more] = d.accounts.map(({ id, email, password }) => ({ ...(id && { id }), email, password })), use = using(d);
     return {
       ...(use.includes('aircloud') && { aircloud: { ...first, accounts: more } }),
       ...(use.includes('homeassistant') && { ha: d.ha }), ...(use.includes('mqtt') && { mqtt: d.mqtt }), ...(use.includes('esphome') && { esphome: d.esphome }),
@@ -39,7 +43,7 @@ function startSetup(from) {
   const LOGIN = {
     aircloud: (d) => `<div class="stack">${d.accounts.map((a, i) => `<div class="card overflow-hidden">
         ${row('Email', `accounts.${i}.email`, a.email, 'type="email" placeholder="you@example.com"')}
-        ${row('Password', `accounts.${i}.password`, a.password, 'type="password" placeholder="Password"')}
+        ${row('Password', `accounts.${i}.password`, a.password, `type="password" placeholder="${secretHint(a.saved && a.saved === a.email, 'Password')}"`)}
         ${i ? `<button class="row act danger" data-remove="accounts.${i}"><span class="row-label">Remove Account</span></button>` : ''}</div>`).join('')}
       <button class="fill-btn big-btn" data-add="accounts"><span data-icon="plus"></span>Add Another Account</button></div>`,
     homeassistant: (d) => `<div class="card overflow-hidden">${row('Address', 'ha.url', d.ha.url, 'inputmode="url" placeholder="http://192.168.1.10:8123"')}
@@ -65,7 +69,7 @@ function startSetup(from) {
   }
   const spare = (d) => (found.aircloud || []).filter((x) => !d.units.some((u) => u.link === x.id));
   const lacking = {   // the first thing missing from a login
-    aircloud: (d) => { const i = d.accounts.findIndex((a) => !a.email.trim()), j = d.accounts.findIndex((a) => !a.password); return i >= 0 ? { at: `accounts.${i}.email`, say: 'Enter the email you use in the airCloud Go app' } : j >= 0 ? { at: `accounts.${j}.password`, say: 'Enter the password' } : null; },
+    aircloud: (d) => { const i = d.accounts.findIndex((a) => !a.email.trim()), j = d.accounts.findIndex((a) => !a.password && !(a.saved && a.saved === a.email.trim())); return i >= 0 ? { at: `accounts.${i}.email`, say: 'Enter the email you use in the airCloud Go app' } : j >= 0 ? { at: `accounts.${j}.password`, say: 'Enter the password' } : null; },
     homeassistant: (d) => (!d.ha.url.trim() ? { at: 'ha.url', say: 'Enter the address of Home Assistant' } : !d.ha.token.trim() && !st.ha.tokenSet ? { at: 'ha.token', say: 'Enter an access token' } : null),
     mqtt: (d) => (!d.mqtt.url.trim() ? { at: 'mqtt.url', say: 'Enter the address of your broker' } : null),
     esphome: () => null,
@@ -91,14 +95,27 @@ function startSetup(from) {
     body: (d) => `<div><div class="card overflow-hidden iconed">
         <button class="row" data-flip="demo"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="remote"></span></span><span class="row-text"><span class="row-label">Demo Mode</span><span class="row-sub">Two pretend units to try the app with</span></span></span>
           <span class="switch" role="switch" aria-checked="${d.demo}" aria-label="Demo Mode"><span class="knob"></span></span></button></div>
-      <div class="section-foot">${d.demo ? 'You can connect your own air conditioners later, under More → Connection.' : 'Leave this off to connect your own air conditioners.'}</div></div>`,
+      <div class="section-foot">${d.demo ? 'You can connect your own air conditioners later, under More → Connection.' : 'Leave this off to connect your own air conditioners.'}</div></div>
+      ${d.demo ? '' : `<div><div class="card overflow-hidden iconed"><label class="row"><span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="upload"></span></span><span class="row-text"><span class="row-label">Import a Backup</span><span class="row-sub">Names, history, schedules and rates</span></span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span>
+        <input class="native-select" type="file" data-file="restore" accept=".json,application/json" aria-label="Import a Backup"></label></div>
+      <div class="section-foot">Made with Export Backup in this app. You sign in again afterwards.</div></div>`}
+      ${from.again ? '<button class="fill-btn big-btn" data-do="cancel">Leave Everything as It Is</button>' : ''}`,
+    actions: {
+      async cancel() { await api('POST', '/api/setup', { cancel: true }); location.replace('/'); },
+      async restore(file) {
+        const r = await importBackup(file);
+        data.units = r.setup.units.map(startUnit);
+        if (r.timezone) data.timezone = r.timezone;
+        LG.toast(importedText(r), 'ok');
+      },
+    },
   };
   const which = {
     title: 'Air Conditioners', text: 'Add each one, and choose how the app reaches it. They don’t all have to use the same way.',
     body: (d) => `${d.units.map((u, i) => `<div><div class="section-label"><span>Air Conditioner ${i + 1}</span>${d.units.length > 1 ? `<button data-remove="units.${i}">Remove</button>` : ''}</div>
         <div class="card overflow-hidden">${row('Name', `units.${i}.name`, u.name, 'maxlength="40" placeholder="e.g. Living Room"').replace('autocapitalize="off"', 'autocapitalize="words"')}
         <label class="row"><span class="row-lead"><span class="row-text"><span class="row-label">Connect via</span><span class="row-sub row-value"></span></span></span><span class="row-trail"><span data-icon="updown" class="chev"></span></span>${pick(`units.${i}.provider`, providerOptions(u.provider))}</label></div></div>`).join('')}
-      <button class="fill-btn big-btn" data-add="units"><span data-icon="plus"></span>Add Air Conditioner</button>`,
+      <button class="fill-btn big-btn" data-add="units"><span data-icon="plus"></span>Add Air Conditioner</button>${d.units.some((u) => u.slot) ? '<div class="section-foot">Removing one that was here before also deletes its history.</div>' : ''}`,
     check(d) {
       const i = d.units.findIndex((u) => !u.name.trim());
       if (i >= 0) return { at: `units.${i}.name`, say: 'Give it a name, like Living Room' };
@@ -128,19 +145,23 @@ function startSetup(from) {
       addSpare() { data.units.push(...spare(data).map((x) => ({ name: x.unitName || x.name, provider: 'aircloud', link: x.id }))); },
     },
   };
+  const zone = {
+    title: 'Time Zone', text: 'Schedules, timers and the charts follow this. It starts as the one this device uses.',
+    body: () => '<div><div id="setup-zone"></div><div class="section-foot">Tap the map or drag the pin: it takes the time zone of that place.</div></div>',
+    drawn: (root, d) => zonePicker(root.querySelector('#setup-zone'), d.timezone, (z) => { d.timezone = z; }),
+  };
   const ready = {
     title: 'Ready', text: 'Check this over. Everything can be changed later under More.',
     body: (d) => `<div><div class="card overflow-hidden iconed">${d.units.map((u) => { const x = (found[u.provider] || []).find((y) => y.id === u.link); return `<div class="row static"><span class="row-lead grow"><span class="tile" style="--t:#0a84ff"><span data-icon="snow"></span></span><span class="row-text"><span class="row-label truncate">${esc(u.name)}</span>
         <span class="row-sub truncate">${PROVIDER[u.provider].name}${u.link ? ` · ${esc(x ? x.unitName || x.name : u.link)}` : ''}</span></span></span></div>`; }).join('')}</div></div>
-      <div><div class="card overflow-hidden iconed"><div class="row static"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-label">Time Zone</span></span><span class="row-value small">${esc(S.server.tz)}</span></div></div>
-      <div class="section-foot">Schedules and timers follow this. If it’s wrong, set TZ on the container, e.g. Europe/London.</div></div>`,
+      <div><div class="card overflow-hidden iconed"><div class="row static"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-label">Time Zone</span></span><span class="row-value small">${esc(d.timezone)}</span></div></div></div>`,
   };
 
   createWizard({
     screen: 'setup', title: 'Set Up', data, blank,
-    steps: (d) => (d.demo ? [{ ...welcome, next: 'Start the Demo' }] : [welcome, which, connect, ready]),
+    steps: (d) => (d.demo ? [{ ...welcome, next: 'Start the Demo' }] : [welcome, which, connect, zone, ready]),
     async finish(d) {
-      await api('POST', '/api/setup', d.demo ? { demo: true } : { demo: false, units: d.units, ...logins(d) });
+      await api('POST', '/api/setup', d.demo ? { demo: true, timezone: d.timezone } : { demo: false, timezone: d.timezone, units: d.units, ...logins(d) });
       store('boot', null);         // what was kept from before the setup
       location.replace('/');       // the app starts afresh with what was just set up
     },

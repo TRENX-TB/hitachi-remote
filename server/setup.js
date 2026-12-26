@@ -1,7 +1,7 @@
 'use strict';
 /* First-boot setup. The app starts on /setup until it has been set up once; a note in the database ('setup.done') remembers it.
    An install that already has a connection, from an earlier version or from the container's settings, never sees it. */
-const { db, kvGet, kvSet } = require('./db');
+const { db, kvGet, kvSet, wipe } = require('./db');
 const settings = require('./settings');
 const units = require('./units');
 
@@ -9,16 +9,20 @@ const LINK = { aircloud: 'aircloudId', esphome: 'ip', homeassistant: 'climate', 
 const PAGE = '/setup';
 
 const needed = () => !kvGet('setup.done', false);
-const finished = () => kvSet('setup.done', true);
+const finished = () => { kvSet('setup.done', true); kvSet('setup.again', false); };
 if (needed() && settings.configured()) finished();
 
-/* what the setup page starts from: the units of an earlier version are kept, a new install starts empty */
+/* what the setup page starts from: a new install starts empty; the units of an earlier version, of a backup, or from before the
+   setup was started again are kept */
 function state() {
   if (!needed()) return { needed: false };
   const s = settings.get();
   return {
-    needed: true, demo: s.demo,
-    units: kvGet('setup.fresh', false) ? [] : units.views().map((u) => ({ slot: u.slot, name: u.name, provider: s.units[u.slot].backend || s.connection, link: '' })),
+    needed: true, again: kvGet('setup.again', false), demo: s.demo,
+    units: kvGet('setup.fresh', false) && !kvGet('setup.keep', false) ? [] : units.slots().map((slot) => {
+      const own = s.units[slot] || {}, provider = own.backend || s.connection;
+      return { slot, name: units.view(slot).name, provider, link: own[LINK[provider]] || '' };
+    }),
   };
 }
 
@@ -28,19 +32,25 @@ function redirect(req, res, next) {
   res.set('Cache-Control', 'no-store').redirect(302, needed() ? PAGE : '/');
 }
 
-/* { demo: true }  or  { demo: false, units: [{ slot?, name, provider, link }], aircloud, ha, mqtt, esphome } */
+/* { demo: true, timezone? }  or  { demo: false, timezone?, units: [{ slot?, name, provider, link }], aircloud, ha, mqtt, esphome } */
 async function complete(body) {
   if (!needed()) throw Object.assign(new Error('The app is already set up. Change it under More'), { status: 409 });
-  if (body.demo === true) settings.update({ demo: true });
-  else saveUnits(body);
-  finished();
+  if (body.cancel === true) {   // started again by mistake: everything is still as it was
+    if (!kvGet('setup.again', false)) throw new Error('Set the app up first');
+    finished();
+    return { ok: true };
+  }
+  const zone = typeof body.timezone === 'string' ? { timezone: body.timezone } : {};
+  if (body.demo === true) settings.update({ demo: true, ...zone });
+  else saveUnits(body, zone);
+  finished(); kvSet('setup.keep', true);
   units.logEvent(null, 'system', body.demo === true ? 'Set up with demo units' : 'Set up');
   await units.reload();
   return { ok: true };
 }
 
 /* all of it or nothing: a mistake halfway leaves the database as it was */
-const saveUnits = db.transaction((body) => {
+const saveUnits = db.transaction((body, zone) => {
   const list = body.units;
   if (!Array.isArray(list) || !list.length) throw new Error('Add at least one air conditioner');
   if (list.length > 40) throw new Error('That’s as many air conditioners as the app can hold');
@@ -58,10 +68,21 @@ const saveUnits = db.transaction((body) => {
     units.setName(slot, u.name);
     links[slot] = { backend: u.provider, [LINK[u.provider]]: String(u.link || '').trim() };
   }
-  const { aircloud, ha, mqtt, esphome } = body, patch = { demo: false, backend: list[0].provider, units: links };
+  const { aircloud, ha, mqtt, esphome } = body, patch = { demo: false, backend: list[0].provider, units: links, ...zone };
   for (const [k, v] of Object.entries({ aircloud, ha, mqtt, esphome })) if (v) patch[k] = v;
   const s = settings.update(patch);
   for (const p of new Set(list.map((u) => u.provider))) { const wrong = settings.missing(p, s); if (wrong) throw new Error(wrong); }
 });
 
-module.exports = { state, redirect, complete };
+/* 'setup': show the setup page again, with everything kept. 'everything': as if newly installed. */
+async function reset({ what, confirm } = {}) {
+  if (what === 'setup') { kvSet('setup.done', false); kvSet('setup.again', true); kvSet('setup.keep', true); return { ok: true }; }
+  if (what !== 'everything') throw new Error('Pick what to reset');
+  if (confirm !== 'ERASE') throw new Error('Type ERASE to confirm');
+  units.slots().forEach(units.erase);
+  wipe();
+  await units.reload();
+  return { ok: true };
+}
+
+module.exports = { needed, state, redirect, complete, reset };

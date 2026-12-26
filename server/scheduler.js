@@ -1,9 +1,9 @@
 'use strict';
-/* Server-side schedules (node-cron, in the container's TZ) and countdown timers.
+/* Server-side schedules (node-cron, in the app's time zone) and countdown timers.
    Both are stored in SQLite, so they keep working with every browser closed and survive restarts. */
 const cron = require('node-cron');
 const { db } = require('./db');
-const config = require('./config');
+const zone = require('./timezone');
 const units = require('./units');
 const { MODES, FANS, SWINGS } = require('./adapters/base');
 const log = require('./log')('scheduler');
@@ -94,9 +94,9 @@ function rebuild() {
     if (!s.enabled) continue;
     const [h, m] = s.time.split(':').map(Number);
     const expr = `${m} ${h} * * ${s.days.join(',')}`;
-    tasks.set(s.id, cron.schedule(expr, () => runSchedule(s.id), { timezone: config.tz, name: `schedule-${s.id}` }));
+    tasks.set(s.id, cron.schedule(expr, () => runSchedule(s.id), { timezone: zone.current(), name: `schedule-${s.id}` }));
   }
-  log.info(`${tasks.size} schedule(s) armed (TZ ${config.tz})`);
+  log.info(`${tasks.size} schedule(s) armed (TZ ${zone.current()})`);
   units.bus.emit('event', 'schedules', list());
 }
 
@@ -113,6 +113,17 @@ function update(id, body) {
   q.upd.run({ ...clean(merged), id });
   rebuild();
   return shape(q.get.get(id));
+}
+/* several at once, from a backup: the ones that make no sense or are here already are left out. Returns how many were added. */
+function add(bodies) {
+  const key = (r) => [r.unit, r.time, r.days, r.action].join('|'), have = new Set(q.all.all().map(key));
+  let n = 0;
+  for (const b of bodies) {
+    let c; try { c = clean(b); } catch (e) { continue; }
+    if (have.has(key(c)) || have.size >= MAX) continue;
+    have.add(key(c)); q.ins.run({ ...c, created: Date.now() }); n++;
+  }
+  return n;
 }
 function remove(id) { q.del.run(id); rebuild(); }
 
@@ -154,4 +165,4 @@ function start() {
 }
 function stop() { clearInterval(timerLoop); for (const t of tasks.values()) { try { t.stop(); } catch (e) {} } }
 
-module.exports = { start, stop, list, create, update, remove, timers, addTimer, cancelTimer, runSchedule };
+module.exports = { start, stop, rebuild, add, list, create, update, remove, timers, addTimer, cancelTimer, runSchedule };

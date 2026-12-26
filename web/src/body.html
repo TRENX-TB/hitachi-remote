@@ -246,8 +246,8 @@
         <div>
           <div class="section-label"><span>About</span></div>
           <div class="card overflow-hidden iconed">
-            <div class="row static"><span class="row-lead"><span class="tile" style="--t:#8e8e93"><span data-icon="info"></span></span><span class="row-label">Version</span></span><span class="row-value tnum" id="ab-version">—</span></div>
-            <div class="row static"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-text"><span class="row-label">Server Time Zone</span><span class="row-sub">Set with TZ</span></span></span><span class="row-value small" id="ab-tz">—</span></div>
+            <button class="row" data-push="update" data-kw="update version new newer check release"><span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="refresh"></span></span><span class="row-text"><span class="row-label">Software Update</span><span class="row-sub" id="ab-update">—</span></span></span><span class="row-trail"><span class="row-value tnum" id="ab-version">—</span><span data-icon="chev" class="chev"></span></span></button>
+            <button class="row" data-push="zone" data-kw="time zone clock region timezone"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-text"><span class="row-label">Time Zone</span><span class="row-sub" id="ab-tz">—</span></span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></button>
           </div>
         </div>
         <div>
@@ -267,6 +267,15 @@
             <a class="row" href="/api/energy/export.csv" download data-kw="export csv energy usage"><span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="download"></span></span><span class="row-label">Export Energy Use</span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
           </div>
           <div class="section-foot">Everything is saved in the SQLite database in your appdata folder, so history survives restarts and updates. Readings older than two weeks are packed into hourly averages to keep the file small.</div>
+        </div>
+        <div>
+          <div class="section-label"><span>Backup and Reset</span></div>
+          <div class="card overflow-hidden iconed">
+            <a class="row" id="bk-export" href="/api/backup" download data-kw="backup export save download history"><span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="download"></span></span><span class="row-text"><span class="row-label">Export Backup</span><span class="row-sub">Names, history, schedules and rates</span></span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
+            <label class="row" data-kw="backup import restore upload history"><span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="upload"></span></span><span class="row-text"><span class="row-label">Import Backup</span><span class="row-sub" id="bk-import-sub">Adds what isn’t here yet</span></span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span><input class="native-select" id="bk-file" type="file" accept=".json,application/json" aria-label="Import Backup"></label>
+            <button class="row" data-push="reset" data-kw="reset setup again onboarding erase factory"><span class="row-lead"><span class="tile" style="--t:#ff453a"><span data-icon="refresh"></span></span><span class="row-label">Reset</span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></button>
+          </div>
+          <div class="section-foot">A backup never holds passwords, tokens or logins, so those are asked for again on a new install.</div>
         </div>
         <div>
           <div class="section-label"><span>Clear History</span></div>
@@ -389,6 +398,59 @@
         <button class="fill-btn big-btn danger" id="unit-remove"><span class="row-label">Remove Air Conditioner</span></button>
         <div class="section-foot" id="unit-remove-foot">Removes the unit and its logged history from this app. The unit itself is not changed.</div>
       </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: software update -->
+  <section class="screen sub hidden narrow" id="screen-update" data-title="Software Update">
+    <h2 class="large-title">Software Update</h2>
+    <div class="stack-lg">
+      <div>
+        <div class="card overflow-hidden iconed">
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#8e8e93"><span data-icon="info"></span></span><span class="row-label">Installed</span></span><span class="row-value tnum" id="up-now">—</span></div>
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="download"></span></span><span class="row-label">Newest</span></span><span class="row-value tnum" id="up-latest">—</span></div>
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="clock"></span></span><span class="row-label">Last Checked</span></span><span class="row-value" id="up-when">—</span></div>
+        </div>
+        <div class="section-foot" id="up-foot"></div>
+      </div>
+      <button class="tint-btn big-btn" id="up-check">Check Now</button>
+      <div id="up-new" class="hidden">
+        <div class="section-label"><span>What’s New</span></div>
+        <div class="card prose" id="up-notes"></div>
+      </div>
+      <div>
+        <div class="card overflow-hidden iconed">
+          <button class="row" id="up-auto"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="refresh"></span></span><span class="row-label">Check Every Day</span></span><span class="switch" role="switch" aria-checked="false" id="sw-update"><span class="knob"></span></span></button>
+          <a class="row" href="https://github.com/TRENX-TB/hitachi-remote#updating" target="_blank" rel="noopener noreferrer"><span class="row-lead"><span class="tile" style="--t:#3a3a3c"><span data-icon="link"></span></span><span class="row-label">How to Update</span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
+        </div>
+        <div class="section-foot">Your server asks GitHub for the newest version number. Nothing about you or your home is sent.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: time zone -->
+  <section class="screen sub hidden narrow" id="screen-zone" data-title="Time Zone">
+    <h2 class="large-title">Time Zone</h2>
+    <div class="stack-lg">
+      <div><div id="zone-box"></div><div class="section-foot">Tap the map or drag the pin: it takes the time zone of that place. Schedules, timers, energy and history follow it.</div></div>
+      <button class="tint-btn big-btn" id="zone-save">Save Time Zone</button>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: reset -->
+  <section class="screen sub hidden narrow" id="screen-reset" data-title="Reset">
+    <h2 class="large-title">Reset</h2>
+    <div class="stack-lg">
+      <div>
+        <button class="fill-btn big-btn" id="rs-setup"><span class="row-label">Start Setup Again</span></button>
+        <div class="section-foot">Goes through the setup page once more. Your air conditioners, history, schedules and logins are kept, and you can leave it without changing anything.</div>
+      </div>
+      <div>
+        <div class="section-label"><span>Erase Everything</span></div>
+        <div class="card overflow-hidden"><div class="row block"><label class="row-label" for="rs-word">Type ERASE to confirm</label><input class="field" id="rs-word" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ERASE"></div></div>
+        <div class="section-foot">Deletes every air conditioner, all history, schedules, settings and saved passwords from this app, as if it had just been installed. This can’t be undone, so export a backup first.</div>
+      </div>
+      <button class="fill-btn big-btn danger" id="rs-erase" disabled><span class="row-label">Erase Everything</span></button>
     </div>
   </section>
 

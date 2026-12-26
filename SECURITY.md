@@ -26,6 +26,9 @@ It is made for a home network, not for the open internet.
 | Saved passwords and tokens | Never sent to the browser. A saved Home Assistant token or MQTT password is never used with a new address: it has to be typed again. |
 | The data folder | `data.db` holds those passwords and tokens **unencrypted**, because the app has to use them. Only its owner and group can read it. Keep backups of it private. |
 | Code injected into the page | Text from units and services is escaped, and the page's Content Security Policy only lets its own scripts run. |
+| A backup file | Exported without passwords, tokens, logins or addresses. An imported one isn't trusted: every value is checked, sizes are limited, and it is stored completely or not at all. |
+| The check for updates | Your server reads two public files of this repository, at one fixed address, once a day (**More → Software Update** turns it off). Nothing about your home is sent. The answer is only shown as text: the app never downloads or installs anything itself. |
+| Erasing | **More → Reset → Erase Everything** overwrites the database, so old passwords can't be read back out of `data.db`. Your own copies and backups of the folder aren't touched. |
 | Flooding | 600 requests a minute from one address, 60 for the heavy ones; 10 wrong passwords lock an address out for 5 minutes. |
 | The app as a stepping stone | It talks to the addresses you give it (units, Home Assistant, an MQTT broker): that is its job, so whoever may use the app can point it at other machines on your network. Network scans are limited to private addresses. |
 

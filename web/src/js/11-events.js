@@ -70,6 +70,9 @@ document.addEventListener('click', async (e) => {
     if (name === 'conn') renderConnForm();
     if (name === 'weather') { $i('wx-results').classList.add('hidden'); loadWeather(); }
     if (name === 'sensors') openSensors();
+    if (name === 'zone') { openZone(push); return; }
+    if (name === 'update') renderUpdate();
+    if (name === 'reset') { $i('rs-word').value = ''; $i('rs-erase').disabled = true; }
     LG.push(name, ($i(`screen-${name}`) && $i(`screen-${name}`).dataset.title) || 'Connection', push);
     return;
   }

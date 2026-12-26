@@ -220,7 +220,7 @@ const needsCare = (u) => !!(u && (!u.online || u.errorCode || (u.filter && u.fil
 
 function updateBadge() {
   const bad = SLOTS.some((s) => needsCare(S.units[s]));
-  $i('badge-status').classList.toggle('hidden', !bad);
+  $i('badge-status').classList.toggle('hidden', !bad && !(S.update && S.update.newer));
 }
 
 /* names shown in many places */

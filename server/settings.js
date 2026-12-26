@@ -10,6 +10,8 @@ const SECRET = [['aircloud', 'password'], ['ha', 'token'], ['mqtt', 'password'],
 function defaults() {
   const u = (s) => ({ ...config.units[s] });
   return {
+    timezone: '',                    // '' = the container's TZ
+    updateCheck: true,               // look for a new version once a day (updates.js)
     currency: config.defaults.currency,
     tariff: 'flat',                 // flat | tou
     flatRate: config.defaults.rate,
@@ -124,6 +126,12 @@ function clean(patch) {
   return p;
 }
 
+/* a name from the time zone database, like Europe/London */
+function isZone(z) {
+  if (typeof z !== 'string' || !/^[A-Za-z][A-Za-z0-9_+/-]{1,49}$/.test(z)) return false;
+  try { return !!new Intl.DateTimeFormat('en', { timeZone: z }); } catch (e) { return false; }
+}
+
 /* Save a partial update. Blank secrets mean "keep the saved one". */
 function update(patch) {
   const saved = kvGet('settings', {});
@@ -132,7 +140,7 @@ function update(patch) {
   for (const [grp, key] of SECRET) {
     if (p[grp] && (p[grp][key] === '' || p[grp][key] == null)) delete p[grp][key];
   }
-  const allowed = ['currency', 'tariff', 'flatRate', 'peakRate', 'offPeakRate', 'offPeakStart', 'offPeakEnd',
+  const allowed = ['timezone', 'updateCheck', 'currency', 'tariff', 'flatRate', 'peakRate', 'offPeakRate', 'offPeakStart', 'offPeakEnd',
     'backend', 'demo', 'pollSeconds', 'aircloud', 'ha', 'mqtt', 'esphome', 'units', 'weather'];
   for (const k of Object.keys(p)) if (!allowed.includes(k)) delete p[k];
   for (const k of ['flatRate', 'peakRate', 'offPeakRate']) if (k in p) {
@@ -146,6 +154,8 @@ function update(patch) {
   }
   if ('tariff' in p && !['flat', 'tou'].includes(p.tariff)) throw new Error('Unknown tariff');
   if ('backend' in p && p.backend !== 'mock' && !PROVIDERS.includes(p.backend)) throw new Error('Unknown connection type');
+  if ('updateCheck' in p && typeof p.updateCheck !== 'boolean') throw new Error('Checking for updates is on or off');
+  if ('timezone' in p && p.timezone !== '' && !isZone(p.timezone)) throw new Error('Unknown time zone');
   if ('demo' in p && typeof p.demo !== 'boolean') throw new Error('Demo Mode is on or off');
   if (p.backend === 'mock') { p.demo = true; delete p.backend; }                    // choosing 'mock' switches the demo on, and keeps the connection for later
   else if (p.backend && !('demo' in p)) p.demo = false;

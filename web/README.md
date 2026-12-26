@@ -37,6 +37,8 @@ src/js/                    the app's script, joined in the order the files are n
   12-live.js                 loading, live updates and start-up
   13-wizard.js               a setup wizard for any app on the kit
   14-setup.js                what this app asks in it on the first start
+  15-time-zone.js            the time zone map (its data: public/world-map.json, made by tools/world-map)
+  16-updates-backup.js       Software Update, backup and reset
 ```
 
 ## Good to know
