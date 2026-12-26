@@ -21,6 +21,7 @@ The first public version. The page looks and works as before.
 **The container**
 - Runs as `99:100` instead of starting as root, on Node 26. It builds faster, without compilers, and npm isn't in the image.
 - Compose keeps the data in a volume, takes its settings from `.env` and locks the container down.
+- Has an icon on Unraid's Docker page.
 
 **Updating from an earlier version**
 - Your data, settings and commands work as before.

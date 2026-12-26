@@ -88,7 +88,8 @@ cp unraid/hitachi-remote.xml /boot/config/plugins/dockerMan/templates-user/my-hi
 ```
 
 Then **Docker → Add Container → Template → hitachi-remote**, check the port, the appdata folder and the time zone, and **Apply**.
-For its picture on the Docker page, set **Icon URL** (Advanced View) to `http://YOUR-SERVER:3000/icon-512.png`.
+Its icon on the Docker page comes from this repository. To load it from the app itself instead, set **Icon URL** (Advanced View) to
+`http://YOUR-SERVER:3000/icon-512.png`.
 
 ### On a phone
 

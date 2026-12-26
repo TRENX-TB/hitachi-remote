@@ -22,7 +22,8 @@ RUN rm -rf node_modules/@types \
 FROM node:26-alpine3.25
 LABEL org.opencontainers.image.title="Hitachi Remote" \
       org.opencontainers.image.description="Self-hosted remote control, temperature history and energy tracker for Hitachi air conditioners" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT" \
+      net.unraid.docker.icon="https://raw.githubusercontent.com/TRENX-TB/hitachi-remote/main/public/icon-512.png"
 
 # tini passes signals on, tzdata makes TZ work, su-exec is for starting as root (docker/entrypoint.sh).
 # npm and its own dependencies aren't needed to run the app, so they go.
