@@ -3,12 +3,13 @@
    Tuya temperature & humidity sensor added with Home Assistant's Tuya integration), whichever way the air
    conditioners themselves are controlled. Uses the Home Assistant URL and token saved under Connection. */
 const settings = require('./settings');
+const { trimSlashes, fetchHa } = require('./address');
 const log = require('./log')('sensors');
 
 let vals = {}, timer = null, onChange = () => {}, lastErr = null;
 const FRESH_MS = 3 * 3600e3;   // battery sensors report on change, so allow a few hours between readings
 
-function ha() { const s = settings.get(); return { url: String((s.ha && s.ha.url) || '').replace(/\/+$/, ''), token: (s.ha && s.ha.token) || '' }; }
+function ha() { const s = settings.get(); return { url: trimSlashes((s.ha && s.ha.url) || ''), token: (s.ha && s.ha.token) || '' }; }
 function inUse() {
   const ids = new Set();
   for (const u of Object.values(settings.get().units || {})) { if (u.roomTemp) ids.add(u.roomTemp); if (u.roomHumidity) ids.add(u.roomHumidity); }
@@ -18,8 +19,11 @@ const NOT_HA = 'That address answered with a web page, not Home Assistant. Home 
 async function haGet(url, token, path) {
   if (!url || !token) throw new Error('Add your Home Assistant URL and token first');
   let r;
-  try { r = await fetch(url + path, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) }); }
-  catch (e) { throw Object.assign(new Error(`Couldn’t reach ${url}: ${e.cause ? e.cause.code || e.cause.message : e.message}`), { unreachable: true }); }
+  try { r = await fetchHa(url, path, { token }); }
+  catch (e) {
+    if (!e.cause && e.name !== 'TimeoutError') throw e;   // refused before it was even called
+    throw Object.assign(new Error(`Couldn’t reach ${url}: ${e.cause ? e.cause.code || e.cause.message : e.message}`), { unreachable: true });
+  }
   if (r.status === 401) throw new Error('Home Assistant refused the token');
   if (r.status === 404 && /^\/api\/states\//.test(path)) throw Object.assign(new Error('Not found in Home Assistant'), { status: 404 });
   const text = await r.text();
@@ -65,8 +69,7 @@ function apply(slot, st) {
 /* every temperature and humidity sensor in Home Assistant, for picking from */
 async function list(url, token) {
   const cur = ha(), typed = String(token || '').trim();
-  url = String(url || cur.url).trim().replace(/\/+$/, ''); token = String(token || cur.token).trim();
-  if (url && !/^https?:\/\//i.test(url)) url = `http://${url}`;
+  url = settings.haAddress(url || cur.url); token = String(token || cur.token).trim();
   settings.guardSecrets({ ha: { url, token: typed } });   // the saved token isn't sent to a new address
   let all;
   try { all = await haGet(url, token, '/api/states'); }

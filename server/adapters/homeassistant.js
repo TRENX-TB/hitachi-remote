@@ -3,6 +3,7 @@
    Works with any climate entity: the airCloud HA integration, an ESPHome H-Link bridge
    (e.g. esphome-hlink-ac), or an IR blaster. Optional sensor entities fill in telemetry. */
 const { Adapter, clampNum, lc, compressorOf, CLIMATE_MODES, FANS, MODES } = require('./base');
+const { trimSlashes, fetchHa } = require('../address');
 
 const FAN_ALIASES = {
   auto: ['auto', 'automatic'],
@@ -26,7 +27,7 @@ class HomeAssistantAdapter extends Adapter {
   constructor(settings, log, slots) {
     super('homeassistant', settings, log, slots);
     this.reports = true;
-    this.base = (settings.ha.url || '').replace(/\/+$/, '');
+    this.base = trimSlashes(settings.ha.url);
     this.token = settings.ha.token;
     this.lastMode = Object.fromEntries(this.slots.map((s) => [s, 'cool']));
     this.climate = {};
@@ -34,12 +35,7 @@ class HomeAssistantAdapter extends Adapter {
 
   async req(method, path, body) {
     if (!this.base || !this.token) throw new Error('Enter your Home Assistant URL and access token in Settings → Connection');
-    const res = await fetch(this.base + path, {
-      method,
-      headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15000),
-    });
+    const res = await fetchHa(this.base, path, { token: this.token, ms: 15000, method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     if (res.status === 401) throw new Error('Home Assistant rejected the access token');
     if (!res.ok) throw new Error(`Home Assistant ${path} → HTTP ${res.status}`);
     const t = await res.text();

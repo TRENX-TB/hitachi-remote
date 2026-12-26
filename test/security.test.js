@@ -69,7 +69,7 @@ test('the page only runs its own code', async () => {
   const print = (s) => `'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`;
   const accents = [...new Set([...r.text.matchAll(/html\[data-accent="?(\w+)/g)].map((m) => m[1]))];
   assert.equal(accents.length, 10);
-  for (const code of [...[...r.text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), ...accents.map((a) => `setAccent('${a}')`), 'resetAppearance()', "setPerf('high')"]) assert.ok(scripts.includes(print(code)), code.slice(0, 40));
+  for (const code of [...[...r.text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((m) => m[1]), ...accents.map((a) => `setAccent('${a}')`), 'resetAppearance()', "setPerf('high')"]) assert.ok(scripts.includes(print(code)), code.slice(0, 40));
   assert.equal(r.headers['x-content-type-options'], 'nosniff');
   assert.equal(r.headers['x-powered-by'], undefined);
 });
@@ -119,4 +119,54 @@ test('there is a limit to how often anyone can ask', async () => {
   const codes = (await Promise.all(Array.from({ length: 700 }, () => app.get('/api/units')))).map((r) => r.status);
   assert.ok(codes.includes(429));
   assert.equal((await app.get('/api/health')).status, 200);
+});
+
+/* ---------- found by GitHub's code scanning ---------- */
+const { trimSlashes, forbidden, fetchHa } = require('../server/address');
+
+test('a huge, odd request can’t keep the server busy', async (t) => {
+  const app = await start(); t.after(() => app.stop());   // one of its own: the tests above have used up the limit
+  const n = 200e3, slashes = `http://x${'/'.repeat(n)}y`;
+  for (const [how, url, body] of [
+    ['post', '/api/sensors/list', { url: slashes, token: 't' }], ['put', '/api/settings', { ha: { url: slashes, token: 't' } }],
+    ['put', '/api/settings', { units: { unit1: { ip: slashes } } }], ['put', '/api/settings', { aircloud: { accounts: [{ email: `!@${'!.'.repeat(n / 2)}@`, password: 'x' }] } }],
+    ['post', '/api/connection/test', { backend: 'aircloud', aircloud: { email: 'a'.repeat(n), password: 'x' } }],
+  ]) { const began = Date.now(); assert.notEqual((await app[how](url, body)).status, 429); assert.ok(Date.now() - began < 3000, `${url} took ${Date.now() - began} ms`); }   // was 27 seconds
+});
+test('addresses are tidied, and some are never called', async (t) => {
+  const app = await start(); t.after(() => app.stop());   // one of its own: the tests above have used up the limit
+  assert.deepEqual(['http://a/', ' http://a// ', '///', '', undefined].map(trimSlashes), ['http://a', 'http://a', '', '', '']);
+  for (const ip of ['169.254.169.254', '::ffff:169.254.169.254', 'fe80::1', '0.0.0.0', '::', '224.0.0.1', '255.255.255.255', 'fd00:ec2::254']) assert.equal(forbidden(ip), true, ip);
+  for (const ip of ['192.168.1.10', '10.0.0.1', '172.17.0.1', '127.0.0.1', '::1', 'fd00::5', '100.100.1.1', '8.8.8.8', 'homeassistant.local']) assert.equal(forbidden(ip), false, ip);
+  // however it is written
+  for (const url of ['http://169.254.169.254', '169.254.169.254:80', 'http://2852039166', 'http://0xA9FEA9FE', 'http://[::ffff:a9fe:a9fe]', 'http://0.0.0.0:8123']) {
+    assert.equal((await app.post('/api/sensors/list', { url, token: 't' })).status, 400, url);
+    assert.match((await app.put('/api/settings', { ha: { url, token: 't' } })).json.error, /can’t be used/, url);
+  }
+  for (const url of ['file:///etc/passwd', 'ftp://192.168.1.10', 'javascript:alert(1)', 'http://user:pw@192.168.1.10']) assert.equal((await app.post('/api/sensors/list', { url, token: 't' })).status, 400, url);
+});
+test('a token isn’t carried on to another address', async (t) => {
+  const seen = [];
+  const other = http.createServer((q, r) => { seen.push(q.headers.authorization); r.end('[]'); }).listen(0, '127.0.0.1');
+  await new Promise((r) => other.once('listening', r));
+  const first = http.createServer((q, r) => { r.writeHead(302, { Location: `http://127.0.0.1:${other.address().port}/` }); r.end(); }).listen(0, '127.0.0.1');
+  await new Promise((r) => first.once('listening', r));
+  t.after(() => { other.close(); first.close(); });
+  await assert.rejects(fetchHa(`http://127.0.0.1:${first.address().port}`, '/api/states', { token: 'secret' }), /another one/);
+  assert.equal(seen.length, 0);
+});
+test('email addresses are shortened in the log', () => {
+  const lines = [], real = console.log; console.log = (...a) => lines.push(a.join(' '));
+  try { const log = require('../server/log')('test'); log.info('someone.else@example.com: no'); log.info('a@b.co and cc@dd.example, not @this or x@y'); log.info('a'.repeat(1e6)); } finally { console.log = real; }
+  assert.match(lines[0], /s\*\*\*@example\.com: no$/); assert.match(lines[1], /a\*\*\*@b\.co and c\*\*\*@dd\.example, not @this or x@y$/); assert.ok(!lines[0].includes('someone'));
+});
+test('every address has a limit, the ones that work hard a lower one', async (t) => {
+  const limitOf = async (url, method = 'get', body) => { const one = await start(); try { for (let i = 1; i <= 620; i++) if ((await one[method](url, body)).status === 429) return i; return Infinity; } finally { await one.stop(); } };
+  assert.ok(await limitOf('/') <= 601); assert.ok(await limitOf('/nothing-here') <= 601); assert.ok(await limitOf('/api/units') <= 601);
+  for (const [url, method, body] of [['/api/energy/export.csv'], ['/API/climate/export.csv/'], ['/api/data/clear', 'post', {}], ['/api/reset', 'post', {}], ['/api/backup']]) assert.ok(await limitOf(url, method, body) <= 61, url);
+  // guessing the password is stopped too, and so is asking without one
+  const locked = await start({ APP_PASSWORD: 'right' }); t.after(() => locked.stop());
+  const guess = async (i) => (await locked.get('/api/units', { headers: { Authorization: `Basic ${Buffer.from(`admin:${i}`).toString('base64')}` } })).status;
+  const got = []; for (let i = 0; i < 12; i++) got.push(await guess(i));
+  assert.deepEqual([got[0], got[11]], [401, 429]);
 });

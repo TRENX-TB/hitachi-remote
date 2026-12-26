@@ -1,10 +1,11 @@
 'use strict';
 /* What stands between the network and the app, in the order it is checked:
    1. headers that tell the browser what the page may load and who may frame it
-   2. the address the app was opened at, so a website can't point its own name at it (DNS rebinding)
-   3. an optional login (APP_PASSWORD)
-   4. changes must come from the app's own page or from a script, not from another website (CSRF)
-   5. a limit on requests per address */
+   2. a limit on requests per address
+   3. the address the app was opened at, so a website can't point its own name at it (DNS rebinding)
+   4. an optional login (APP_PASSWORD), with a limit on wrong ones
+   5. changes must come from the app's own page or from a script, not from another website (CSRF)
+   6. a stricter limit on what makes the server work hard */
 const crypto = require('crypto');
 const net = require('net');
 const config = require('./config');
@@ -32,13 +33,15 @@ function fromOurPage(req) {
 }
 
 /* ---------- login ---------- */
-const digest = (s) => crypto.createHash('sha256').update(s).digest();
-const expected = config.login.password ? digest(`${config.login.username}:${config.login.password}`) : null;
+/* Both sides go into boxes of the same size before they are compared, so the time it takes says nothing about how much was right.
+   16 KB is the most a browser can send in its headers. */
+function box(s) { const b = Buffer.alloc(16388), text = Buffer.from(s, 'utf8'); b.writeUInt32BE(text.length); text.copy(b, 4); return b; }
+const expected = config.login.password ? box(`${config.login.username}:${config.login.password}`) : null;
 function login(req) {   // 'ok', 'none' (nothing sent yet) or 'wrong'
   if (!expected) return 'ok';
   const m = /^Basic\s+(\S+)$/i.exec(req.headers.authorization || '');
   if (!m) return 'none';
-  return crypto.timingSafeEqual(digest(Buffer.from(m[1], 'base64').toString('utf8')), expected) ? 'ok' : 'wrong';
+  return crypto.timingSafeEqual(box(Buffer.from(m[1], 'base64').toString('utf8')), expected) ? 'ok' : 'wrong';
 }
 
 /* ---------- limits ---------- */
@@ -59,9 +62,9 @@ const requests = counter(60e3), costly = counter(60e3), wrong = counter(5 * 60e3
    onclick: anything else that finds its way into the page doesn't run. */
 function pagePolicy(html) {
   const accents = [...new Set([...html.matchAll(/data-accent="?(\w+)/g)].map((m) => m[1]))];   // setAccent('${name}') is one button per colour
-  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((m) => m[1]);
   const handlers = [...html.matchAll(/ on[a-z]+="([^"]+)"/g)].flatMap(([, code]) => (/\$\{\w+\}/.test(code) ? accents.map((a) => code.replace(/\$\{\w+\}/, a)) : [code]));
-  const prints = [...new Set([...scripts, ...handlers])].map((s) => `'sha256-${digest(s).toString('base64')}'`);
+  const prints = [...new Set([...scripts, ...handlers])].map((s) => `'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`);
   return [
     "default-src 'none'",
     `script-src 'unsafe-hashes' ${prints.join(' ')}`,
@@ -89,6 +92,7 @@ function guard(html) {
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     });
     if (OPEN.test(req.path)) return next();
+    if (requests.add(req.ip) > PER_MINUTE) return refuse(req, res.set('Retry-After', '60'), 429, 'Too many requests. Try again in a minute.');   // before anything else is worked out, the login included
     if (!allowedHost(req.headers.host)) {
       log.warn(`refused a request for "${String(req.headers.host).slice(0, 80)}": add it to ALLOWED_HOSTS if it is yours`);
       return refuse(req, res, 403, 'This address isn’t on the app’s list. If it’s yours, add it to the ALLOWED_HOSTS setting of the container.');
@@ -100,7 +104,7 @@ function guard(html) {
       return refuse(req, res.set('WWW-Authenticate', 'Basic realm="Hitachi Remote", charset="UTF-8"'), 401, 'Sign in first');
     }
     if (!fromOurPage(req)) return refuse(req, res, 403, 'That request came from another website');
-    if (req.path.startsWith('/api/') && (requests.add(req.ip) > PER_MINUTE || (COSTLY.test(req.path) && costly.add(req.ip) > COSTLY_PER_MINUTE))) {
+    if (COSTLY.test(req.path) && costly.add(req.ip) > COSTLY_PER_MINUTE) {
       return refuse(req, res.set('Retry-After', '60'), 429, 'Too many requests. Try again in a minute.');
     }
     next();

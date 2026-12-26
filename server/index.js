@@ -235,7 +235,7 @@ app.get('/api/esphome/scan', wrap(async (req) => {
    gets a 304 and nothing else. A request that arrives before the compression has finished gets the best copy ready. */
 const page = (() => {
   const raw = html;
-  const p = { raw, br: null, gz: null, etag: `"${crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 20)}"` };
+  const p = { raw, br: null, gz: null, etag: `"${crypto.createHash('sha256').update(raw).digest('base64url').slice(0, 20)}"` };
   p.compress = () => {
     zlib.gzip(raw, { level: 9 }, (e, b) => { if (!e) p.gz = b; });
     zlib.brotliCompress(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }, (e, b) => { if (!e) p.br = b; });

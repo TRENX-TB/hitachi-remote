@@ -6,6 +6,7 @@
    http://IP/climate/<id>/set. Sensors on the device (outdoor temperature, power, energy,
    Wi-Fi signal, filter, error…) are picked up automatically by name. */
 const { Adapter, clampNum, lc, compressorOf, CLIMATE_MODES, MODES } = require('./base');
+const { trimSlashes } = require('../address');
 
 const MODE_OUT = { cool: 'COOL', heat: 'HEAT', dry: 'DRY', fan: 'FAN_ONLY', auto: 'HEAT_COOL' };
 const FAN_IN = { auto: 'auto', quiet: 'quiet', diffuse: 'quiet', low: 'low', medium: 'medium', middle: 'medium', high: 'high', focus: 'high', on: 'auto' };
@@ -30,7 +31,7 @@ class EspHomeAdapter extends Adapter {
     const { username, password } = this.settings.esphome || {};
     return username ? { Authorization: 'Basic ' + Buffer.from(`${username}:${password || ''}`).toString('base64') } : {};
   }
-  ipOf(slot) { return String((this.settings.units[slot] || {}).ip || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''); }
+  ipOf(slot) { return trimSlashes((this.settings.units[slot] || {}).ip).replace(/^https?:\/\//, ''); }
 
   async start() {
     const any = this.slots.some((s) => this.ipOf(s));

@@ -32,12 +32,11 @@ html = '\n'.join([
 ])
 # Minify for shipping (MINIFY=0 to skip): scripts and styles through esbuild, markup without indentation or comments.
 if os.environ.get('MINIFY', '1') != '0':
-    seg = re.split(r'(<script[^>]*>|</script>|<style[^>]*>|</style>)', html)
+    seg = re.split(r'(</?(?:script|style)\b[^>]*>)', html, flags=re.I)
     kinds, mode = [], 'html'
-    for x in seg:
-        if re.fullmatch(r'<script[^>]*>|<style[^>]*>', x): kinds.append('tag'); mode = 'js' if x.startswith('<script') else 'css'
-        elif x in ('</script>', '</style>'): kinds.append('tag'); mode = 'html'
-        else: kinds.append(mode)
+    for i, x in enumerate(seg):                                 # every second piece is a tag
+        kinds.append('tag' if i % 2 else mode)
+        if i % 2: mode = 'html' if x[1] == '/' else 'js' if x[1:7].lower() == 'script' else 'css'
     parts = [{'kind': k, 'code': x} for k, x in zip(kinds, seg)]
     mini = json.loads(subprocess.run(['node', str(pathlib.Path(__file__).parent / 'minify.js')], input=json.dumps(parts), capture_output=True, text=True, check=True).stdout)
     html = ''.join(mini)

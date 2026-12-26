@@ -1,0 +1,11 @@
+# What the code scan leaves out, and why
+name: Hitachi Remote
+
+paths-ignore:
+  - public/index.html      # built from web/, which is scanned
+
+query-filters:
+  # "Missing rate limiting" only knows a few ready-made packages. Every request to this app goes through the limits in
+  # server/security.js before any route is reached; test/security.test.js checks that ("every address has a limit").
+  - exclude:
+      id: js/missing-rate-limiting

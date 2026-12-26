@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.1
+
+Security fixes, from GitHub's code scanning. Updating is recommended, above all if others can reach the app.
+
+- One specially made request could keep the app busy for half a minute. Such requests are now refused at once.
+- The limit on requests now covers every address of the app, and comes before the password is looked at.
+- Home Assistant's address: link-local addresses (169.254…) are refused, and a redirect isn't followed, so the token only goes where you
+  sent it. If yours redirects from http to https, enter the https address.
+- The password is compared without a quick hash of it, and SHA-1 is no longer used.
+
 ## 1.8.0
 
 - **The setup starts with your services.** Turn on airCloud Go, ESPHome, Home Assistant or MQTT and sign in: the units on them are found

@@ -11,6 +11,7 @@
    Optional extra topics per unit: power (W), energy (kWh), outdoor (°C), humidity (%), rssi (dBm), error, availability. */
 const mqtt = require('mqtt');
 const { Adapter, clampNum, compressorOf, CLIMATE_MODES } = require('./base');
+const { trimSlashes } = require('../address');
 
 const MODE_OUT = { cool: 'cool', heat: 'heat', dry: 'dry', fan: 'fan_only', auto: 'auto' };
 const FAN_IN = { auto: 'auto', quiet: 'quiet', silent: 'quiet', diffuse: 'quiet', low: 'low', medium: 'medium', middle: 'medium', high: 'high', focus: 'high', on: 'auto' };
@@ -25,7 +26,7 @@ class MqttAdapter extends Adapter {
 
   topicsFor(slot) {
     const u = this.settings.units[slot];
-    const b = String(u.mqttBase || '').replace(/\/+$/, '');
+    const b = trimSlashes(u.mqttBase);
     if (!b) return {};
     const t = {
       mode: `${b}/mode/state`, target: `${b}/target_temperature/state`, current: `${b}/current_temperature/state`,
@@ -111,7 +112,7 @@ class MqttAdapter extends Adapter {
 
   async command(slot, cmd) {
     if (!this.client || !this.client.connected) throw new Error('MQTT is not connected');
-    const b = String(this.settings.units[slot].mqttBase || '').replace(/\/+$/, '');
+    const b = trimSlashes(this.settings.units[slot].mqttBase);
     if (!b) throw new Error('No MQTT base topic set for this unit');
     if (cmd.power === false) await this.pub(`${b}/mode/command`, 'off');
     else if (cmd.mode || cmd.power === true) await this.pub(`${b}/mode/command`, MODE_OUT[cmd.mode || this.lastMode[slot]]);

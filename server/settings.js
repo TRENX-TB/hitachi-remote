@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const config = require('./config');
 const { kvGet, kvSet, slots } = require('./db');
+const { trimSlashes, forbidden, REFUSED } = require('./address');
 
 const SECRET = [['aircloud', 'password'], ['ha', 'token'], ['mqtt', 'password'], ['esphome', 'password']];
 
@@ -70,6 +71,12 @@ function missing(provider, s = get()) {
 }
 const configured = () => { const s = get(); return [s.connection, ...Object.values(s.units).map((u) => u.backend)].some((p) => p && !missing(p, s)); };
 
+/* one @, something before it, and a dot in what comes after */
+function isEmail(s) {
+  const [name, domain, more] = s.split('@');
+  return s.length <= 254 && more === undefined && !!name && !!domain && !/\s/.test(s) && domain.indexOf('.') > 0 && !domain.endsWith('.');
+}
+
 /* Extra airCloud accounts: tidy them up, and keep each saved password when the field was left blank */
 function fillAccounts(list, savedList) {
   if (!Array.isArray(list)) return undefined;
@@ -77,13 +84,13 @@ function fillAccounts(list, savedList) {
   const seen = new Set();
   return list.filter((a) => a && String(a.email || '').trim()).map((a) => {
     const email = String(a.email).trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(`“${email}” doesn’t look like an email address`);
+    if (!isEmail(email)) throw new Error(`“${email.slice(0, 80)}” doesn’t look like an email address`);
     if (seen.has(email.toLowerCase())) throw new Error(`${email} is added twice`);
     seen.add(email.toLowerCase());
     // The id is stable: the one it already has, or the saved one for this email, or one made from the email.
     // (It used to be random, so units found while testing were linked to an id the save then replaced.)
     const prior = saved.find((x) => String(x.email || '').toLowerCase() === email.toLowerCase());
-    const made = 'acct' + crypto.createHash('sha1').update(email.toLowerCase()).digest('hex').slice(0, 10);
+    const made = 'acct' + crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 10);
     const id = String(a.id || (prior && prior.id) || made).replace(/[^\w-]/g, '').slice(0, 24) || made;
     const old = saved.find((x) => x.id === id) || prior;
     return { id, email, password: a.password ? String(a.password) : (old && old.password) || '' };
@@ -103,14 +110,16 @@ function guardSecrets(p) {
 }
 /* the addresses of Home Assistant and the MQTT broker: tidied, and only of a kind the app can use */
 function address(v, kinds, example) {
-  let s = String(v).trim().replace(/\/+$/, '');
+  let s = trimSlashes(v);
   if (!s) return '';
   if (!hasKind(s)) s = `${kinds[0]}://${s}`;
   let u; try { u = new URL(s); } catch (e) { u = null; }
   if (!u || !u.hostname || !kinds.includes(u.protocol.slice(0, -1))) throw new Error(`Enter an address like ${example}`);
+  if (forbidden(u.hostname.replace(/^\[|\]$/g, ''))) throw new Error(REFUSED);
   if (u.username || u.password) throw new Error('Leave the name and password out of the address: they have their own fields');
   return s;
 }
+const haAddress = (v) => address(v, ['http', 'https'], 'http://192.168.1.10:8123');
 /* tidy what was sent before anything uses it: groups are groups, the rest is text or numbers */
 function clean(patch) {
   const p = JSON.parse(JSON.stringify(patch || {}));
@@ -121,7 +130,7 @@ function clean(patch) {
     if (k !== 'units') flat(p[k], 'accounts');
   }
   for (const slot of Object.keys(p.units || {})) { if (!/^unit\d{1,3}$/.test(slot) || !plain(p.units[slot])) delete p.units[slot]; else flat(p.units[slot]); }
-  if (p.ha && p.ha.url) p.ha.url = address(p.ha.url, ['http', 'https'], 'http://192.168.1.10:8123');
+  if (p.ha && p.ha.url) p.ha.url = haAddress(p.ha.url);
   if (p.mqtt && p.mqtt.url) p.mqtt.url = address(p.mqtt.url, ['mqtt', 'mqtts', 'ws', 'wss', 'tcp', 'ssl', 'tls'], 'mqtt://192.168.1.10:1883');
   guardSecrets(p);
   return p;
@@ -178,7 +187,7 @@ function update(patch) {
     if (p.units[slot].backend && !PROVIDERS.includes(p.units[slot].backend)) throw new Error('Unknown connection type');
     const ip = p.units && p.units[slot] && p.units[slot].ip;
     if (ip !== undefined && ip !== '') {
-      const clean = String(ip).trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+      const clean = trimSlashes(ip).replace(/^https?:\/\//, '');
       if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(clean)) throw new Error('Enter an IP address like 192.168.1.40');
       p.units[slot].ip = clean;
     }
@@ -230,4 +239,4 @@ function rateAt(ts, s = get()) {
   return Number(isOffPeak(ts, s) ? s.offPeakRate : s.peakRate) || 0;
 }
 
-module.exports = { LINK, get, connections, missing, configured, update, clean, guardSecrets, forgetUnit, publicView, rateAt, isOffPeak, fillAccounts };
+module.exports = { LINK, haAddress, get, connections, missing, configured, update, clean, guardSecrets, forgetUnit, publicView, rateAt, isOffPeak, fillAccounts };

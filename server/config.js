@@ -2,6 +2,7 @@
 /* Environment configuration. The connection, units, weather and rates can also be changed in the app and then win
    over these. */
 const path = require('path');
+const { trimSlashes } = require('./address');
 
 const env = process.env;
 const bool = (v, d = false) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(String(v)));
@@ -66,7 +67,7 @@ const config = {
     wss: str(env.AIRCLOUD_WSS, 'wss://notification-global-prod.aircloudhome.com/rac-notifications/websocket'),
   },
   ha: {
-    url: str(env.HA_URL).replace(/\/+$/, ''),
+    url: trimSlashes(str(env.HA_URL)),
     token: str(env.HA_TOKEN),
   },
   weather: {
