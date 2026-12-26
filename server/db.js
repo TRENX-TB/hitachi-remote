@@ -69,12 +69,13 @@ CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
 `);
 
 if (!db.prepare("SELECT 1 FROM pragma_table_info('units') WHERE name = 'swing_speed'").get()) db.exec("ALTER TABLE units ADD COLUMN swing_speed TEXT NOT NULL DEFAULT 'normal'");
+// units from before this setting keep the side view they had; a new unit is saved with 'front'
 if (!db.prepare("SELECT 1 FROM pragma_table_info('units') WHERE name = 'facing'").get()) db.exec("ALTER TABLE units ADD COLUMN facing TEXT NOT NULL DEFAULT 'right'");
 if (!db.prepare("SELECT 1 FROM pragma_table_info('units') WHERE name = 'pos'").get()) db.exec('ALTER TABLE units ADD COLUMN pos INTEGER NOT NULL DEFAULT 0');
 // first run only: start with two units (they can be added and removed in the app afterwards)
 if (!db.prepare("SELECT 1 FROM kv WHERE key = 'units.seeded'").get()) {
   if (!db.prepare('SELECT COUNT(*) n FROM units').get().n) {
-    const ins = db.prepare('INSERT OR IGNORE INTO units (slot, name, pos) VALUES (?, ?, ?)');
+    const ins = db.prepare("INSERT OR IGNORE INTO units (slot, name, pos, facing) VALUES (?, ?, ?, 'front')");
     ins.run('unit1', config.defaults.unit1Name, 1);
     ins.run('unit2', config.defaults.unit2Name, 2);
   }

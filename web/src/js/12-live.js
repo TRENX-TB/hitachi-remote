@@ -88,7 +88,7 @@ const pictureSetting = (key) => async (v) => {
   if (slot === S.sel) renderMain();
   try { S.units[slot] = await api('PATCH', `/api/units/${slot}`, { [key]: v }); } catch (e) { fail(e); }
 };
-segSetters.unitFacing = initSeg($i('unit-facing'), 'right', pictureSetting('facing'));
+segSetters.unitFacing = initSeg($i('unit-facing'), 'front', pictureSetting('facing'));
 segSetters.unitSwSpeed = initSeg($i('unit-swspeed'), 'normal', pictureSetting('swingSpeed'));
 segSetters.theme = initSeg($i('seg-theme'), currentTheme(), (t) => setAppTheme(t));
 segSetters.ctone = initSeg($i('seg-ctone'), html.classList.contains('dark') ? 'dark' : 'light', (t) => setColourTone(t));

@@ -34,6 +34,12 @@ test('a unit does what it is told, and refuses nonsense', async () => {
   assert.equal((await app.post('/api/units/nope/command', { power: true })).status, 404);
 });
 
+test('a new unit is drawn face on, and a chosen angle is kept', async () => {
+  assert.deepEqual((await app.get('/api/units')).json.map((u) => u.facing), ['front', 'front']);
+  assert.equal((await app.patch('/api/units/unit2', { facing: 'left' })).json.facing, 'left');
+  assert.equal((await app.get('/api/units')).json[1].facing, 'left');
+});
+
 test('units can be named, added and removed', async () => {
   assert.equal((await app.patch('/api/units/unit1', { name: 'Study' })).json.name, 'Study');
   assert.equal((await app.patch('/api/units/unit1', { name: ' ' })).status, 400);

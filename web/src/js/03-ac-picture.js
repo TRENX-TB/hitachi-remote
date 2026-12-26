@@ -1,7 +1,7 @@
 /* ------------------------------ the unit's picture and its air ------------------------------
    The louver and the air are drawn on two canvases from the renders, coloured by mode and paced by fan speed, so the
    page's DOM never changes per frame. */
-let UNIT_META = UNIT_VIEWS.right;   // the view the unit is shown in
+let UNIT_META = UNIT_VIEWS.front;   // the view the unit is shown in
 const AirViz = (() => {
   const PAL = {   // [core, edge] per theme
     cool: { dark: [[150, 222, 255], [40, 150, 255]], light: [[70, 165, 255], [10, 110, 225]], glow: '64 166 255' },
@@ -25,7 +25,7 @@ const AirViz = (() => {
   // sprite frames, 4.7° of flap each: closed 0 → level ~19 → open for cooling 21 → angled down for heating 30 → fully down 31
   const MAX_F = 31, OPEN_COOL = 21, OPEN_HEAT = 30, SW_MID = 23, SW_AMP = 7.5;
   const SW_PERIOD = { slow: 16000, normal: 10000, fast: 6000 };   // one full swing, down and back (ms)
-  let off, oc, nb, nc, ucv, uctx, sheet = null, facing = 'right';
+  let off, oc, nb, nc, ucv, uctx, sheet = null, facing = 'front';
   const sheets = {};
   function sheetFor(name) {
     const src = UNIT_VIEWS[name].sprite;
@@ -34,7 +34,7 @@ const AirViz = (() => {
   }
   /* which way the unit faces: swap the render (or mirror it), the geometry the air uses and the box's shape */
   function setFacing(name) {
-    if (!UNIT_VIEWS[name]) name = 'right';
+    if (!UNIT_VIEWS[name]) name = 'front';
     if (name === facing && sheet) return;
     facing = name; UNIT_META = UNIT_VIEWS[name];
     sheet = sheetFor(name);
@@ -57,7 +57,7 @@ const AirViz = (() => {
     if (!glx) { off = document.createElement('canvas'); oc = off.getContext('2d'); nb = document.createElement('canvas'); nc = nb.getContext('2d'); }
     new IntersectionObserver((es) => { v.vis = es[0].isIntersecting; kick(); }, { threshold: 0.01 }).observe(stage);
     new ResizeObserver(resize).observe(stage);
-    setFacing('right');
+    setFacing('front');
   }
   function resize() {
     if (!stage) return;
@@ -127,7 +127,7 @@ const AirViz = (() => {
     v.on = on; v.swing = swing;
     v.swSpeed = u.swingSpeed || 'normal';
     v.openF = kindOf(u) === 'heat' ? OPEN_HEAT : OPEN_COOL;   // like the real unit: level for cooling, angled down for heating
-    setFacing(u.facing || 'right');
+    setFacing(u.facing || 'front');
     if (slot !== v.slot) { v.slot = slot; v.f = target(); v.fv = 0; v.level = 0; v.sdx = null; drawUnit(); }
     v.open = on;
     stage.classList.toggle('on', on);

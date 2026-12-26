@@ -30,7 +30,7 @@ let sampleTimer = null;
 
 function meta(slot) {
   const r = getUnit.get(slot);
-  return { name: r ? r.name : slot, tempStep: r ? r.temp_step : 0.5, facing: r && FACINGS.includes(r.facing) ? r.facing : 'right', swingSpeed: r && SWING_SPEEDS.includes(r.swing_speed) ? r.swing_speed : 'normal' };
+  return { name: r ? r.name : slot, tempStep: r ? r.temp_step : 0.5, facing: r && FACINGS.includes(r.facing) ? r.facing : 'front', swingSpeed: r && SWING_SPEEDS.includes(r.swing_speed) ? r.swing_speed : 'normal' };
 }
 
 let todayCache = { t: 0, v: null };
@@ -188,7 +188,7 @@ function createUnit(name) {
   let i = 1; while (ids.has(`unit${i}`)) i++;
   const slot = `unit${i}`;
   const pos = (db.prepare('SELECT MAX(pos) m FROM units').get().m || 0) + 1;
-  db.prepare('INSERT INTO units (slot, name, pos) VALUES (?, ?, ?)').run(slot, n, pos);
+  db.prepare("INSERT INTO units (slot, name, pos, facing) VALUES (?, ?, ?, 'front')").run(slot, n, pos);
   settings.forgetUnit(slot);   // older versions left a removed unit's link behind
   logEvent(slot, 'system', `Added ${n}`);
   return slot;

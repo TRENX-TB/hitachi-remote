@@ -15,7 +15,7 @@ function renderUnitScreen() {
   setText($i('unit-title'), u.name);
   if (document.activeElement !== $i('unit-name')) $i('unit-name').value = u.name;
   $i('unit-step').value = String(u.tempStep === 1 ? 1 : 0.5); mirror($i('unit-step'));
-  segSetters.unitFacing(u.facing || 'right');
+  segSetters.unitFacing(u.facing || 'front');
   segSetters.unitSwSpeed(u.swingSpeed || 'normal');
   setText($i('unit-model'), (u.device && u.device.model) || '—');
   setText($i('unit-devid'), u.device ? [u.device.id, u.device.account].filter(Boolean).join(' · ') || '—' : '—');
