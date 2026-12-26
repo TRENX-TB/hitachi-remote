@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>hitachi-remote</Name>
+  <Repository>hitachi-remote:latest</Repository>
+  <Registry/>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project/>
+  <Overview>Smart remote control, live telemetry and energy/cost tracker for your Hitachi air conditioners. Connects to ESPHome H-Link bridges by IP (local, with a network scan), Hitachi airCloud Go (cloud), Home Assistant, or MQTT. Includes server-side timers and weekly schedules, and a demo mode (MOCK_MODE=true) with simulated units. Phone and iPad friendly; add it to your home screen.</Overview>
+  <Category>HomeAutomation: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <TemplateURL/>
+  <Icon/>
+  <ExtraParams>--restart=unless-stopped --read-only --tmpfs=/tmp --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>Build the image on the Unraid server first: see "Unraid" in the README.</Requires>
+
+  <Config Name="Web UI Port" Target="3000" Default="3000" Mode="tcp" Description="Port for the web app and API." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/hitachi-remote" Mode="rw" Description="SQLite database (data.db): unit names, rates, energy history, schedules and timers." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/hitachi-remote</Config>
+
+  <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="File creation mask for /config." Type="Variable" Display="advanced" Required="false" Mask="false">002</Config>
+  <Config Name="Time Zone" Target="TZ" Default="Etc/UTC" Mode="" Description="Time zone used by schedules, timers and the energy charts, e.g. Europe/London, America/New_York." Type="Variable" Display="always" Required="true" Mask="false">Etc/UTC</Config>
+  <Config Name="Demo Mode" Target="MOCK_MODE" Default="true|false" Mode="" Description="true = simulated units with a year of demo energy history (forces the demo even if a connection is saved). Set to false to use a real connection; demo history is deleted on the first real connection." Type="Variable" Display="always" Required="true" Mask="false">true</Config>
+
+  <Config Name="Password" Target="APP_PASSWORD" Default="" Mode="" Description="Optional: ask for this password before anything can be seen or changed. Empty = anyone on your network can use the app." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="User Name" Target="APP_USERNAME" Default="admin" Mode="" Description="The name that goes with the password." Type="Variable" Display="advanced" Required="false" Mask="false">admin</Config>
+  <Config Name="Allowed Names" Target="ALLOWED_HOSTS" Default="" Mode="" Description="Only if you open the app by a domain name through a reverse proxy: that name, e.g. ac.example.com (several: separate them with commas)." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Reverse Proxies" Target="TRUST_PROXY" Default="0" Mode="" Description="How many reverse proxies stand in front of the app: usually 0, or 1." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
+  <Config Name="Framing Sites" Target="FRAME_ANCESTORS" Default="" Mode="" Description="Only if another site shows the app in a frame, e.g. http://homeassistant.local:8123" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+
+  <Config Name="Connection Type" Target="BACKEND" Default="|esphome|aircloud|homeassistant|mqtt" Mode="" Description="Optional default. Leave blank and choose it in the app under More → Connection." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Unit 1 IP" Target="UNIT1_IP" Default="" Mode="" Description="Optional: IP of unit 1's ESPHome bridge (can be picked in the app with a network scan)." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Unit 2 IP" Target="UNIT2_IP" Default="" Mode="" Description="Optional: IP of unit 2's ESPHome bridge." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Network to Scan" Target="ESPHOME_SUBNET" Default="192.168.1" Mode="" Description="First three parts of your LAN, used by the IP scan." Type="Variable" Display="advanced" Required="false" Mask="false">192.168.1</Config>
+  <Config Name="airCloud Email" Target="AIRCLOUD_EMAIL" Default="" Mode="" Description="Optional: your Hitachi airCloud Go login (can be entered in the app instead)." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="airCloud Password" Target="AIRCLOUD_PASSWORD" Default="" Mode="" Description="Optional: your Hitachi airCloud Go password." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Home Assistant URL" Target="HA_URL" Default="" Mode="" Description="Optional, e.g. http://192.168.1.10:8123" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Home Assistant Token" Target="HA_TOKEN" Default="" Mode="" Description="Optional long-lived access token." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Unit 1 HA Climate Entity" Target="UNIT1_HA_CLIMATE" Default="" Mode="" Description="Optional, e.g. climate.living_room" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Unit 2 HA Climate Entity" Target="UNIT2_HA_CLIMATE" Default="" Mode="" Description="Optional, e.g. climate.master_bedroom" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="MQTT Broker URL" Target="MQTT_URL" Default="" Mode="" Description="Optional, e.g. mqtt://192.168.1.10:1883" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="MQTT Username" Target="MQTT_USERNAME" Default="" Mode="" Description="Optional." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="MQTT Password" Target="MQTT_PASSWORD" Default="" Mode="" Description="Optional." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Unit 1 MQTT Base Topic" Target="UNIT1_MQTT_BASE" Default="" Mode="" Description="Optional ESPHome climate base topic, e.g. living-room/climate/hitachi_ac" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Unit 2 MQTT Base Topic" Target="UNIT2_MQTT_BASE" Default="" Mode="" Description="Optional ESPHome climate base topic." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Weather Place" Target="WEATHER_PLACE" Default="" Mode="" Description="Optional: name shown for the outdoor weather (set it in the app under More → Outdoor Weather instead)." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Weather Latitude" Target="WEATHER_LAT" Default="" Mode="" Description="Optional: latitude for the outdoor weather, e.g. 51.5085" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Weather Longitude" Target="WEATHER_LON" Default="" Mode="" Description="Optional: longitude for the outdoor weather, e.g. -0.1257" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Poll Interval" Target="POLL_INTERVAL" Default="30" Mode="" Description="Seconds between cloud / Home Assistant refreshes." Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
+  <Config Name="Currency" Target="CURRENCY" Default="£" Mode="" Description="Default currency symbol (also editable in the app)." Type="Variable" Display="advanced" Required="false" Mask="false">£</Config>
+  <Config Name="Rate per kWh" Target="RATE_PER_KWH" Default="0.245" Mode="" Description="Default flat electricity rate (also editable in the app, with peak/off-peak)." Type="Variable" Display="advanced" Required="false" Mask="false">0.245</Config>
+</Container>

@@ -1,0 +1,8 @@
+{
+  "name": "hitachi-remote-web",
+  "private": true,
+  "description": "Build tools for public/index.html (not shipped)",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

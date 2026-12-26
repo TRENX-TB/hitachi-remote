@@ -1,0 +1,314 @@
+# Hitachi Remote
+
+A self-hosted remote control, temperature history and energy monitor for **Hitachi air conditioners**, including the ones you
+now control with Hitachi's **airCloud Go** app. One small Docker container, one web page that feels like an app on a phone,
+tablet or computer.
+
+[![CI](https://github.com/TRENX-TB/hitachi-remote/actions/workflows/ci.yml/badge.svg)](https://github.com/TRENX-TB/hitachi-remote/actions/workflows/ci.yml)
+
+**Works with:** Hitachi airCloud Go · ESPHome (H-Link) · Home Assistant · MQTT · Tuya / Smart Life room sensors (through Home
+Assistant) · Open-Meteo weather · Docker, Docker Compose and Unraid
+
+<p>
+  <img src="docs/remote.webp" width="24%" alt="The remote: the unit, its temperature, modes and fan speed">
+  <img src="docs/usage.webp" width="24%" alt="Electricity use and its cost">
+  <img src="docs/history.webp" width="24%" alt="Room temperature history">
+  <img src="docs/more.webp" width="24%" alt="Settings">
+</p>
+
+> An independent hobby project. It isn't made, approved or supported by Hitachi, and "Hitachi", "airCloud" and the other names here belong to
+> their owners. The airCloud connection uses an interface Hitachi doesn't publish, so it can stop working at any time.
+
+## What it does
+
+- **Remote:** power, mode, target temperature, fan speed, swing, and Eco, Powerful, Silent, GoodSleep, Leave Home and
+  FrostWash where the unit has them, with a picture of the unit that moves as the real one does.
+- **Several units**, chosen with the button at the top. Units on different airCloud accounts work side by side.
+- **Schedules and timers** that run on the server, so they work with every phone switched off.
+- **Energy monitoring:** kWh and cost per hour, day, week, month and year, with flat or peak/off-peak rates.
+- **History:** room temperature, humidity and outdoor temperature, kept for years in a small file. Both export as CSV.
+- **Room sensors:** use a **Tuya / Smart Life**, Zigbee or any other temperature and humidity sensor that is in Home Assistant.
+- **Weather** for your town, from Open-Meteo.
+- **Themes:** light, dark, and a colourful one that follows what the unit is doing. Add it to a phone's home screen and it opens
+  like an app.
+- **A demo** with two pretend units and a year of history, so you can try it without an air conditioner.
+
+It connects through any one of these:
+
+| | Local? | Needs |
+|---|---|---|
+| **ESPHome** | yes | an ESP32 H-Link bridge in each unit, e.g. [esphome-hlink-ac](https://github.com/lumixen/esphome-hlink-ac) |
+| **MQTT** | yes | the same bridge, and a broker |
+| **Home Assistant** | yes | any `climate` entity |
+| **Hitachi airCloud Go** | no, cloud | the login you use in Hitachi's app |
+
+## Quick start
+
+You need [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or newer, on a 64-bit Intel, AMD or ARM machine.
+
+### Docker Compose
+
+```bash
+git clone https://github.com/TRENX-TB/hitachi-remote.git
+cd hitachi-remote
+cp .env.example .env          # optional: without it you get the demo in UTC
+docker compose up -d --build
+```
+
+Open `http://localhost:3000`, or `http://YOUR-SERVER:3000` from another device.
+
+To use your own units, set `MOCK_MODE=false` and `TZ` in `.env`, run `docker compose up -d` again, then open
+**More → Connection** in the app.
+
+### Docker without Compose
+
+```bash
+docker build -t hitachi-remote .
+docker run -d --name hitachi-remote --restart unless-stopped \
+  -p 3000:3000 -v hitachi-remote-data:/config \
+  -e TZ=Europe/London -e MOCK_MODE=true \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  hitachi-remote
+```
+
+### Unraid
+
+```bash
+cd /mnt/user/appdata
+git clone https://github.com/TRENX-TB/hitachi-remote.git hitachi-remote-src
+cd hitachi-remote-src
+docker build -t hitachi-remote:latest .
+cp unraid/hitachi-remote.xml /boot/config/plugins/dockerMan/templates-user/my-hitachi-remote.xml
+```
+
+Then **Docker → Add Container → Template → hitachi-remote**, check the port, the appdata folder and the time zone, and **Apply**.
+For its picture on the Docker page, set **Icon URL** (Advanced View) to `http://YOUR-SERVER:3000/icon-512.png`.
+
+### On a phone
+
+Open the app in the browser and choose **Share → Add to Home Screen** (iPhone, iPad) or **Install app** (Android).
+
+## Security
+
+The app is made for a home network. Out of the box **anyone on that network can use it**, as with a remote on the table.
+
+- **Ask for a password:** set `APP_PASSWORD`. The browser then asks for it, with the name in `APP_USERNAME` (`admin`).
+- **From outside your home**, use a VPN, or a reverse proxy with HTTPS and a login. Don't forward the port to the internet.
+- **Behind a reverse proxy**, put the name you open it at in `ALLOWED_HOSTS` and set `TRUST_PROXY=1`. An unknown name is refused,
+  because a website could otherwise point its own name at your server.
+- **Passwords and tokens** you save are kept in `data.db`, unencrypted. Keep that file, and backups of it, to yourself.
+
+[SECURITY.md](SECURITY.md) has the details, and how to report a problem.
+
+## Settings
+
+All optional. With Compose they go in `.env`; with `docker run`, use `-e NAME=value`. What you save in the app wins over them,
+except `MOCK_MODE=true`, which always gives the demo.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `HOST_PORT` | `3000` | Where to open the app; `127.0.0.1:3000` keeps it to this machine. Compose only |
+| `CONFIG_PATH` | a volume | A folder for the data instead of a volume. Compose only |
+| `TZ` | `Etc/UTC` | Time zone of schedules, timers and charts |
+| `MOCK_MODE` | `true` in Compose, else `false` | The demo |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| **Who may use it** | | |
+| `APP_PASSWORD`, `APP_USERNAME` | none, `admin` | Ask for a login |
+| `ALLOWED_HOSTS` | none | Names the app may be opened at, besides IP addresses and home names (`*` = any) |
+| `FRAME_ANCESTORS` | none | Sites that may show the app in a frame, e.g. a dashboard |
+| `TRUST_PROXY` | `0` | How many reverse proxies stand in front of it |
+| **Connection** | | |
+| `BACKEND` | none | `esphome`, `aircloud`, `homeassistant` or `mqtt` |
+| `POLL_INTERVAL` | `30` | Seconds between reads of airCloud or Home Assistant |
+| `UNIT1_IP`, `UNIT2_IP` | none | ESPHome: each unit's address |
+| `UNIT1_ESPHOME_CLIMATE` … | none | ESPHome: which climate entity, if a device has several |
+| `ESPHOME_SUBNET` | your network | ESPHome: the network to search, e.g. `192.168.1` |
+| `ESPHOME_USERNAME`, `ESPHOME_PASSWORD` | none | ESPHome: the devices' web login |
+| `AIRCLOUD_EMAIL`, `AIRCLOUD_PASSWORD` | none | airCloud: your login |
+| `UNIT1_AIRCLOUD_ID`, `UNIT2_AIRCLOUD_ID` | the first two | airCloud: which unit is which, by id or name |
+| `HA_URL`, `HA_TOKEN` | none | Home Assistant: address and long-lived token |
+| `UNIT1_HA_CLIMATE` … | none | Home Assistant: the climate entity of each unit |
+| `UNIT1_HA_POWER`, `_ENERGY`, `_OUTDOOR`, `_HUMIDITY`, `_FILTER`, `_ERROR`, `_RSSI`, `_FROSTWASH` | none | Home Assistant: extra entities |
+| `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` | none | MQTT: the broker |
+| `UNIT1_MQTT_BASE` … | none | MQTT: each unit's climate topic |
+| `UNIT1_MQTT_POWER`, `_ENERGY`, `_OUTDOOR`, `_HUMIDITY`, `_RSSI`, `_ERROR`, `_AVAILABILITY` | none | MQTT: extra topics |
+| **First run** | | |
+| `UNIT1_NAME`, `UNIT2_NAME` | Living Room AC, Master Bedroom AC | Names |
+| `CURRENCY`, `RATE_PER_KWH` | `£`, `0.245` | Currency and price |
+| `WEATHER_MODE` | `fallback` | `off`, `fallback` (units that don't report an outdoor temperature) or `always` |
+| `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_PLACE` | none | Your town |
+| **Rarely needed** | | |
+| `PORT`, `CONFIG_DIR` | `3000`, `/config` | Inside the container |
+| `PUID`, `PGID`, `UMASK` | `99`, `100`, `002` | Owner of the files, when started as root: see below |
+| `AIRCLOUD_API`, `AIRCLOUD_WSS`, `WEATHER_API_URL`, `WEATHER_GEO_URL` | the real ones | Other service addresses, for testing |
+
+`UNIT2_…` works like `UNIT1_…` everywhere. More units are added in the app.
+
+## Your data
+
+Everything is in one file, `data.db`, in `/config`: names, settings, schedules, readings and energy use. To back it up, stop the
+container and copy the folder or volume.
+
+The app runs as the user `99:100`, not as root. A volume needs nothing. **A folder of your own must belong to that user:**
+
+```bash
+sudo chown -R 99:100 /path/to/folder
+```
+
+To keep the files under another user, start the container as root with that user in `PUID` and `PGID`; it hands the folder over
+and stops being root before the app starts: `docker run --user 0:0 -e PUID=1000 -e PGID=1000 …`, without `--cap-drop` and
+`--security-opt` (in Compose: `user: "0:0"`, and remove those two).
+
+## Updating
+
+**The app:**
+
+```bash
+git pull
+docker compose up -d --build --pull always
+```
+
+On Unraid: `git pull`, `docker build --pull -t hitachi-remote:latest .`, then the container's **Edit → Apply** (a restart alone
+keeps the old version).
+
+**Its dependencies:** Dependabot opens pull requests every week for the npm packages, the base image and the GitHub Actions, and
+CI builds, tests and scans each one. By hand:
+
+```bash
+npm outdated                  # what is new
+npm update                    # within the ranges in package.json; for a new major: npm install NAME@latest
+npm audit
+npm test
+docker compose build --pull   # also fetches the newest patch of the base image
+```
+
+Commit `package-lock.json` with it: the image installs exactly what is in there. To build without any cached layer, add
+`--no-cache`.
+
+## Connecting your units
+
+Open **More → Connection**, choose how, fill it in, **Test Connection**, then **Save & Connect**. The demo's history is deleted the
+first time a real connection is used.
+
+<details><summary><b>ESPHome by IP</b></summary>
+
+Hitachi's own Wi-Fi adapter only talks to Hitachi's cloud. For local control, fit each indoor unit with an ESP32 H-Link bridge
+running ESPHome, and turn on ESPHome's `web_server:` component.
+
+Under **More → Air Conditioners → (unit) → IP Address**, tap **Scan** and pick the unit, or type its address. The app listens to
+`http://IP/events` and sends commands to `http://IP/climate/<id>/set`. Extra sensors on the device are found by name: outdoor
+temperature, power, energy, humidity, Wi-Fi signal, error code, filter, and a FrostWash or clean button.
+
+A unit whose web server asks for a login shows up in a scan by its address only; its name appears once it is added.
+</details>
+
+<details><summary><b>Hitachi airCloud Go</b></summary>
+
+Enter the email and password of the airCloud Go app. Units on several accounts? **Add Another Account** for each: they are pooled,
+and Test Connection lists them all.
+
+The app uses the same endpoints as the community integration [aircloud_ha](https://github.com/svmironov/aircloud_ha). airCloud
+offers power, mode, target, fan speed, swing, room temperature, FrostWash and a kWh meter, but not Eco, Powerful, GoodSleep or
+Leave Home, so those say "Not available". Power draw is estimated from what the unit is doing.
+</details>
+
+<details><summary><b>Home Assistant</b></summary>
+
+Enter its address and a long-lived access token (Profile → Security), then a `climate` entity for each unit. The other fields are
+optional sensors. Eco, Powerful, GoodSleep and Leave Home use the presets `eco`, `boost`, `sleep` and `away`, if the entity has
+them.
+</details>
+
+<details><summary><b>MQTT</b></summary>
+
+Enter the broker (`mqtt://host:1883`) and, for each unit, ESPHome's climate topic, e.g. `living-room/climate/hitachi_ac`. The app
+reads `<base>/mode/state`, `target_temperature`, `current_temperature`, `fan_mode`, `swing_mode`, `preset` and `action`, and
+writes the matching `/command` topics. Test Connection lists every climate topic it can hear.
+</details>
+
+<details><summary><b>Room sensors and weather</b></summary>
+
+**More → Room Sensors** takes a unit's room temperature or humidity from any Home Assistant sensor, however the unit itself is
+connected. For a **Tuya** sensor, add Home Assistant's Tuya integration and scan its QR code with the Smart Life app; the app
+doesn't talk to Tuya directly.
+
+**More → Outdoor Weather** gets the weather for your town from [Open-Meteo](https://open-meteo.com) every 15 minutes: free, without
+an account. Only the coordinates of the town are sent.
+</details>
+
+<details><summary><b>How energy is counted</b></summary>
+
+Every minute, for each unit: if it has a kWh meter, what the meter gained; otherwise its power draw over time, measured if the unit
+reports it and estimated if not. The cost uses the rate at that moment. **Usage → Rates → Recalculate History** prices everything
+again.
+</details>
+
+## API
+
+Everything the page does goes through a small JSON API, which scripts can use too. With a password set, send it as HTTP Basic
+(`curl -u admin:PASSWORD`).
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/health` | `{"ok": true}` while the app is up |
+| GET | `/api/bootstrap` | everything the page shows first, with the version in `server.version` |
+| GET, POST | `/api/units` | all units; add one: `{"name": "Study"}` |
+| PATCH, DELETE | `/api/units/unit1` | change its name, step, picture; remove it with its history |
+| POST | `/api/units/unit1/command` | `{"power": true, "mode": "cool", "target": 21.5, "fan": "quiet", "swing": "both", "eco": true}` |
+| POST | `/api/units/unit1/frostwash` | start FrostWash |
+| POST | `/api/all-off` | turn every unit off |
+| GET, POST, PUT, DELETE | `/api/schedules[/:id]` | weekly schedules |
+| GET, POST, DELETE | `/api/timers[/:id]` | `{"unit": "unit2", "power": false, "minutes": 60}` |
+| GET | `/api/energy?view=day&date=2026-01-31` | chart data; `view`: `day`, `week`, `month`, `year` |
+| GET | `/api/energy/summary`, `/api/energy/export.csv?unit=unit1` | totals; CSV |
+| GET | `/api/climate?unit=unit1&view=day` | temperature and humidity |
+| GET | `/api/climate/export.csv?unit=unit1` | CSV |
+| GET | `/api/data` | what is stored |
+| POST | `/api/data/clear` | `{"what": "climate"}`, `"energy"` or `"all"` |
+| GET | `/api/stream` | live changes, as Server-Sent Events |
+
+## How it is put together
+
+```
+server/                 Node and Express: API, schedules, history, one adapter for each kind of connection
+public/                 what the browser gets; index.html is built from web/
+web/                    the page's source and its build script
+test/                   npm test
+tools/render-unit/      the 3D scene the unit's pictures come from
+unraid/                 template for Unraid
+Dockerfile, docker-compose.yml, .env.example
+```
+
+`npm ci && npm run dev` starts it on `http://localhost:3000` with pretend units. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest,
+and [CHANGELOG.md](CHANGELOG.md) what changed.
+
+## Sources and dependencies
+
+**Libraries the app uses** (exact versions are in `package-lock.json`)
+
+| | For | Licence |
+|---|---|---|
+| [Express](https://github.com/expressjs/express) | the web server and API | MIT |
+| [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | the database ([SQLite](https://sqlite.org), public domain) | MIT |
+| [MQTT.js](https://github.com/mqttjs/MQTT.js) | the MQTT connection | MIT |
+| [ws](https://github.com/websockets/ws) | live updates from airCloud | MIT |
+| [node-cron](https://github.com/node-cron/node-cron) | schedules | ISC |
+| [esbuild](https://github.com/evanw/esbuild) | only to build the page | MIT |
+
+**In the image:** [Node.js](https://github.com/nodejs/docker-node) on [Alpine Linux](https://alpinelinux.org),
+[tini](https://github.com/krallin/tini) and [su-exec](https://github.com/ncopa/su-exec).
+
+**Projects and services it builds on**
+
+- [aircloud_ha](https://github.com/svmironov/aircloud_ha): the airCloud Go endpoints
+- [esphome-hlink-ac](https://github.com/lumixen/esphome-hlink-ac) and [ESPHome](https://esphome.io): local control over H-Link
+- [Home Assistant](https://www.home-assistant.io): climate entities and room sensors, with its
+  [Tuya integration](https://www.home-assistant.io/integrations/tuya/)
+- [Open-Meteo](https://open-meteo.com): weather and town search
+- [liquid_prism](https://github.com/rehmatsg/liquid_prism), [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets)
+  and [liquidum](https://github.com/mohamedalsamrai/liquidum): the glass effect
+
+## Licence
+
+[MIT](LICENSE). The glass effect builds on three open-source projects, credited in [THIRD_PARTY.md](THIRD_PARTY.md): keep that file
+with the app.

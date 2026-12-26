@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.ico binary
+public/index.html linguist-generated=true -diff
+web/kit/** linguist-vendored

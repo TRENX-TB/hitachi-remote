@@ -1,0 +1,269 @@
+'use strict';
+/* Owns the active backend adapter and the live state of every unit.
+   Everything that changes is broadcast to browsers over Server-Sent Events. */
+const EventEmitter = require('events');
+const { db, slots } = require('./db');
+const settings = require('./settings');
+const energy = require('./energy');
+const climate = require('./climate');
+const weather = require('./weather');
+const sensors = require('./sensors');
+const { createAdapter } = require('./adapters');
+const { MODES, FANS, SWINGS } = require('./adapters/base');
+const log = require('./log')('units');
+
+const bus = new EventEmitter();
+bus.setMaxListeners(100);
+
+const getUnit = db.prepare('SELECT slot, name, temp_step, facing, swing_speed FROM units WHERE slot = ?');
+const FACINGS = ['left', 'front', 'right'];
+const SWING_SPEEDS = ['slow', 'normal', 'fast'];
+const addEvent = db.prepare('INSERT INTO events (ts, unit, source, text) VALUES (?, ?, ?, ?)');
+const trimEvents = db.prepare('DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 500)');
+const listEvents = db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT ?');
+
+let adapter = null;
+const live = {};            // slot -> adapter state
+const lastSeen = {};        // slot -> ms
+const powerSource = {};     // slot -> meter | measured | estimated
+let sampleTimer = null;
+
+function meta(slot) {
+  const r = getUnit.get(slot);
+  return { name: r ? r.name : slot, tempStep: r ? r.temp_step : 0.5, facing: r && FACINGS.includes(r.facing) ? r.facing : 'right', swingSpeed: r && SWING_SPEEDS.includes(r.swing_speed) ? r.swing_speed : 'normal' };
+}
+
+let todayCache = { t: 0, v: null };
+const todayFor = (slot) => {
+  if (!todayCache.v || Date.now() - todayCache.t > 10e3) todayCache = { t: Date.now(), v: energy.today() };
+  return todayCache.v[slot] || { kwh: 0, cost: 0 };
+};
+function view(slot) {
+  const st = sensors.apply(slot, weather.apply(live[slot] || {}));   // room sensor and outdoor weather, when chosen
+  const m = meta(slot);
+  const today = todayFor(slot);
+  const watts = st.powerW != null ? st.powerW : energy.estimateWatts(st);
+  return {
+    slot, name: m.name, tempStep: m.tempStep, facing: m.facing, swingSpeed: m.swingSpeed,
+    ...st,
+    powerW: watts,
+    powerMeasured: st.powerW != null,
+    powerSource: powerSource[slot] || (st.energyTotalKwh != null ? 'meter' : st.powerW != null ? 'measured' : 'estimated'),
+    todayKwh: today.kwh, todayCost: today.cost,
+    lastSeen: lastSeen[slot] || null,
+    backend: adapter ? adapter.name : null,
+  };
+}
+const views = () => slots().map(view);
+
+function logEvent(unit, source, text) {
+  const ev = { ts: Date.now(), unit, source, text };
+  const r = addEvent.run(ev.ts, unit, source, text);
+  if (r.lastInsertRowid % 50 === 0) trimEvents.run();
+  bus.emit('event', 'log', { id: Number(r.lastInsertRowid), ...ev });
+}
+
+async function startAdapter() {
+  if (adapter) { try { await adapter.stop(); } catch (e) { log.warn(e.message); } adapter.removeAllListeners(); }
+  const s = settings.get();
+  adapter = createAdapter(s, slots());
+  log.info(`backend: ${adapter.name}`);
+  adapter.on('state', (slot, st) => {
+    live[slot] = st;
+    lastSeen[slot] = Date.now();
+    bus.emit('event', 'unit', view(slot));
+  });
+  adapter.on('status', () => bus.emit('event', 'connection', connection()));
+  if (s.backend === 'mock') {
+    const n = energy.seedDemoHistory();
+    if (n) log.info(`seeded ${n} hours of demo energy history`);
+    const c = climate.seedDemo();
+    if (c) log.info(`seeded ${c} demo temperature/humidity readings`);
+  } else {
+    const n = energy.clearDemoHistory();
+    if (n) { log.info(`removed ${n} hours of demo energy history`); logEvent(null, 'system', 'Demo energy history cleared'); }
+    const c = climate.clearDemo();
+    if (c) log.info(`removed ${c} demo temperature/humidity readings`);
+  }
+  await adapter.start();
+  bus.emit('event', 'connection', connection());
+}
+
+function connection() {
+  return { backend: adapter ? adapter.name : null, ...(adapter ? adapter.status : { state: 'connecting', message: '' }) };
+}
+
+function startSampling() {
+  clearInterval(sampleTimer);
+  const tick = () => {
+    for (const slot of slots()) {
+      const st = live[slot];
+      if (!st) continue;
+      const measured = st.powerW != null;
+      powerSource[slot] = energy.sample(slot, { energyTotalKwh: st.energyTotalKwh, watts: measured ? st.powerW : energy.estimateWatts(st), measured });
+      const merged = sensors.apply(slot, weather.apply(st));
+      if (st.online || merged.indoorSource === 'sensor') climate.sample(slot, merged);   // a room sensor keeps logging even if the unit is offline   // temperature/humidity log (5-minute averages in data.db)
+    }
+  };
+  tick();
+  sampleTimer = setInterval(tick, 60e3);
+}
+
+/* Validate and apply a command. source: user | schedule | timer */
+async function command(slot, cmd, source = 'user', label) {
+  if (!slots().includes(slot)) throw new Error('Unknown unit');
+  if (!adapter) throw new Error('Not connected');
+  const st = live[slot] || {};
+  const c = {};
+  if (cmd.power !== undefined) c.power = !!cmd.power;
+  if (cmd.mode !== undefined) { if (!MODES.includes(cmd.mode)) throw new Error('Unknown mode'); c.mode = cmd.mode; }
+  if (cmd.fan !== undefined) { if (!FANS.includes(cmd.fan)) throw new Error('Unknown fan speed'); c.fan = cmd.fan; }
+  if (cmd.swing !== undefined) { if (!SWINGS.includes(cmd.swing)) throw new Error('Unknown louver setting'); c.swing = cmd.swing; }
+  if (cmd.target !== undefined) {
+    const t = Number(cmd.target);
+    const lim = st.limits || { min: 16, max: 32 };
+    if (!isFinite(t)) throw new Error('Bad temperature');
+    c.target = Math.round(Math.min(lim.max, Math.max(lim.min, t)) * 2) / 2;
+  }
+  for (const k of ['eco', 'powerful', 'leaveHome', 'goodSleep']) if (cmd[k] !== undefined) {
+    if (st.features && st.features[k] === false) throw new Error('This unit does not support that mode');
+    c[k] = !!cmd[k];
+  }
+  if (cmd.resetFilter) c.resetFilter = true;
+  if (!Object.keys(c).length) throw new Error('Nothing to change');
+  await dispatch(slot, c);
+  logEvent(slot, source, label || describe(c));
+  return view(slot);
+}
+
+/* One command at a time per unit. A cloud unit is sent its whole state on every change, so two changes made close
+   together (mode, then fan) must not overlap: the second would be built from the state before the first and undo it.
+   Changes that arrive while one is on its way are merged and go out together as a single command when it finishes. */
+const cmdQ = {};
+function dispatch(slot, c) {
+  const q = cmdQ[slot] || (cmdQ[slot] = { busy: false, next: null });
+  if (q.busy) {
+    if (!q.next) { const n = { cmd: {} }; n.p = new Promise((res, rej) => { n.res = res; n.rej = rej; }); q.next = n; }
+    Object.assign(q.next.cmd, c);
+    return q.next.p;
+  }
+  q.busy = true;
+  const ad = adapter;
+  return ad.command(slot, c).finally(() => {
+    q.busy = false;
+    const n = q.next; q.next = null;
+    if (n) { if (adapter) dispatch(slot, n.cmd).then(n.res, n.rej); else n.rej(new Error('Not connected')); }
+  });
+}
+
+const MODE_TXT = { cool: 'Cool', heat: 'Heat', dry: 'Dry', fan: 'Fan', auto: 'Auto' };
+function describe(c) {
+  const p = [];
+  if (c.power === true) p.push('Turned on'); if (c.power === false) p.push('Turned off');
+  if (c.mode) p.push(`${MODE_TXT[c.mode]} mode`);
+  if (c.target !== undefined) p.push(`${c.target}°`);
+  if (c.fan) p.push(`fan ${c.fan}`);
+  if (c.swing) p.push(`louver ${c.swing}`);
+  if (c.eco !== undefined) p.push(`Eco ${c.eco ? 'on' : 'off'}`);
+  if (c.powerful !== undefined) p.push(`Powerful ${c.powerful ? 'on' : 'off'}`);
+  if (c.leaveHome !== undefined) p.push(`Leave Home ${c.leaveHome ? 'on' : 'off'}`);
+  if (c.goodSleep !== undefined) p.push(`GoodSleep ${c.goodSleep ? 'on' : 'off'}`);
+  if (c.resetFilter) p.push('Filter reminder reset');
+  const s = p.join(' · ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+async function frostWash(slot, source = 'user') {
+  if (!adapter) throw new Error('Not connected');
+  await adapter.frostWash(slot);
+  logEvent(slot, source, 'FrostWash started');
+  return view(slot);
+}
+
+/* add / remove air conditioners */
+function createUnit(name) {
+  const n = String(name || '').trim().slice(0, 40) || 'New Air Conditioner';
+  if (slots().length >= 40) throw new Error('That’s as many air conditioners as the app can hold');
+  const ids = new Set(slots());
+  let i = 1; while (ids.has(`unit${i}`)) i++;
+  const slot = `unit${i}`;
+  const pos = (db.prepare('SELECT MAX(pos) m FROM units').get().m || 0) + 1;
+  db.prepare('INSERT INTO units (slot, name, pos) VALUES (?, ?, ?)').run(slot, n, pos);
+  settings.forgetUnit(slot);   // older versions left a removed unit's link behind
+  logEvent(slot, 'system', `Added ${n}`);
+  return slot;
+}
+/* after units are added or removed: reconnect, and tell every open page which units there are and what they are linked to */
+async function unitsChanged() {
+  todayCache = { t: 0, v: null };
+  await startAdapter();
+  bus.emit('event', 'settings', settings.publicView());
+  bus.emit('event', 'units', views());
+}
+async function addUnit(name) {
+  const slot = createUnit(name);
+  await unitsChanged();
+  return view(slot);
+}
+/* add several at once, each already linked to a cloud unit (e.g. every airCloud unit found on all accounts) */
+async function addUnits(list) {
+  if (!Array.isArray(list) || !list.length) throw new Error('Nothing to add');
+  if (list.length > 20) throw new Error('That’s too many at once');
+  const links = {};
+  for (const it of list) {
+    const slot = createUnit(it && it.name);
+    if (it && it.aircloudId) links[slot] = { aircloudId: String(it.aircloudId).slice(0, 80) };
+  }
+  if (Object.keys(links).length) settings.update({ units: links });
+  await unitsChanged();
+  return views();
+}
+async function removeUnit(slot) {
+  const all = slots();
+  if (!all.includes(slot)) throw new Error('Unknown unit');
+  if (all.length < 2) throw new Error('Keep at least one air conditioner');
+  const name = meta(slot).name;
+  db.transaction(() => {
+    db.prepare('DELETE FROM units WHERE slot = ?').run(slot);
+    db.prepare('DELETE FROM energy WHERE unit = ?').run(slot);
+    db.prepare('DELETE FROM climate WHERE unit = ?').run(slot);
+    db.prepare('DELETE FROM schedules WHERE unit = ?').run(slot);
+    db.prepare('DELETE FROM timers WHERE unit = ?').run(slot);
+    db.prepare("DELETE FROM kv WHERE key = ?").run(`energy.meta.${slot}`);
+    settings.forgetUnit(slot);
+  })();
+  delete live[slot]; delete lastSeen[slot]; delete powerSource[slot];
+  logEvent(null, 'system', `Removed ${name}`);
+  await unitsChanged();
+  return views();
+}
+
+/* a unit's own settings: save one and tell every open page */
+function save(slot, column, value) {
+  db.prepare(`UPDATE units SET ${column} = ? WHERE slot = ?`).run(value, slot);
+  const v = view(slot);
+  bus.emit('event', 'unit', v);
+  return v;
+}
+function oneOf(choices, value, message) {
+  if (!choices.includes(value)) throw Object.assign(new Error(message), { status: 400 });
+  return value;
+}
+function rename(slot, name) {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) throw new Error('Enter a name');
+  return save(slot, 'name', n);
+}
+const setTempStep = (slot, step) => save(slot, 'temp_step', Number(step) === 1 ? 1 : 0.5);
+/* which way the picture of the unit faces on the Remote: left, front or right */
+const setFacing = (slot, facing) => save(slot, 'facing', oneOf(FACINGS, facing, 'Facing must be left, front or right'));
+/* how fast the flap swings in the app's picture of the unit (the unit itself sets its own pace) */
+const setSwingSpeed = (slot, speed) => save(slot, 'swing_speed', oneOf(SWING_SPEEDS, speed, 'Swing speed must be slow, normal or fast'));
+
+module.exports = {
+  slots, addUnit, addUnits, removeUnit, bus, views, view, startAdapter, startSampling, connection, command, frostWash, rename, setTempStep, setFacing, setSwingSpeed, logEvent,
+  events: (n = 50) => listEvents.all(n),
+  test: async (s) => { const a = createAdapter(s, slots()); try { return await a.test(); } finally { try { await a.stop(); } catch (e) {} } },
+  stop: async () => { clearInterval(sampleTimer); if (adapter) await adapter.stop(); },
+  names: () => Object.fromEntries(slots().map((s) => [s, meta(s).name])),
+};

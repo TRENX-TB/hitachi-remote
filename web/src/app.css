@@ -1,0 +1,251 @@
+/* ============================== HITACHI REMOTE: the app's own styles, after the kit's ==============================
+   Colours and sizes are the kit's variables, so everything here follows the theme and Display Size too (IOS27-KIT.md, 3 and 4). */
+:root { --u1: #2a78d6; --tc: 232 89 12; --hc: 10 110 225; --oc: 120 126 136; }          /* energy · temperature · humidity · outdoor */
+html.dark { --u1: #3987e5; --tc: 255 138 80; --hc: 64 160 255; --oc: 152 157 166; }
+
+/* ------------------------------ the top bar ------------------------------ */
+#nav-status-pill.unit-pill { position: relative; cursor: pointer; max-width: min(58vw, 260px); min-width: 0; gap: 7px; padding: 0 12px; }
+#status-text { font-size: 13px; line-height: 18px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill-chev { flex: none; opacity: .5; }
+.pill-chev svg { width: 14px; height: 14px; }
+@media (max-width: 380px) { #nav-status-pill.unit-pill { max-width: 52vw; } }
+#hdr-alloff.is-on { color: rgb(var(--ios-green)); }   /* something is running */
+/* the chosen tab's colour fades in once the lens has come to rest */
+#tab-row:not(.lens-open) .tab.is-active { transition: color .35s ease .06s; }
+/* beside the unit's name, a tab's name shows only when all of it fits: otherwise the word wraps to a second line, which is cut off */
+.hdr-left:has(#nav-status-pill:not(.hidden)) + #header-title { height: 22px; line-height: 22px; white-space: normal; }
+.hdr-left:has(#nav-status-pill:not(.hidden)) + #header-title::before { content: ""; display: inline-block; width: 1px; margin-left: -1px; }
+
+/* ------------------------------ lists: what the kit's rows don't have ------------------------------ */
+a.row { color: inherit; text-decoration: none; }
+a.title-link { text-decoration: none; }
+.row.act { justify-content: flex-start; padding-left: var(--from); }     /* a text button among the rows starts where their labels do */
+#set-units:not(:empty) + .row {   /* the units are a list of their own: the row after it gets its line here (as .row ~ .row) */
+  background: linear-gradient(var(--sep), var(--sep)) right var(--x) top / calc(100% - var(--from) - var(--x)) var(--hair) no-repeat; }
+.row-value.ok { color: rgb(var(--ios-green)); }
+.row-value.warn { color: rgb(var(--ios-orange)); }
+.row-value.bad { color: rgb(var(--ios-red)); }
+.row-value .dot { margin-right: 6px; vertical-align: 1px; }
+.row-value.mono { font-size: 13px; line-height: 18px; }
+.row-label.small { font-size: 15px; line-height: 20px; }
+.care { display: inline-flex; width: 18px; height: 18px; }
+.raw-key, .raw-val { font-size: 13px; line-height: 18px; }
+.raw-val { max-width: 60%; color: var(--label2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.check > svg { width: 100%; height: 100%; }
+#ac-accounts:not(:empty) + .big-btn { margin-top: var(--gap); }
+
+/* forms */
+.field-row { display: flex; align-items: center; gap: 8px; }
+.field-pre { width: 22px; flex-shrink: 0; text-align: center; color: var(--label2); }
+.row-hint { flex-shrink: 0; font-size: 12px; line-height: 16px; color: var(--label2); white-space: nowrap; }
+input.field[type="time"] { width: auto; min-width: 110px; font-variant-numeric: tabular-nums; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }   /* seven day buttons on one line */
+.days .chip { padding: 0; justify-content: center; }
+.stepper { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.stepper .val { min-width: 60px; text-align: center; font-size: 22px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ------------------------------ Remote: the control card ------------------------------ */
+.unit-head { display: flex; align-items: center; gap: 10px; }
+.unit-head .big-name { font-size: calc(var(--fs) + 3px); line-height: calc(var(--lh) + 4px); }   /* a long name takes a second line */
+.unit-head .card-cap { font-size: 13px; line-height: 18px; }
+.temp-ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.temp-btn { width: 52px; height: 52px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--label); }
+.temp-btn [data-icon] { width: 22px; height: 22px; }
+.temp-btn:disabled { opacity: .35; }
+.round-btn:disabled { opacity: .3; }
+.temp-mid { flex: 1; min-width: 0; text-align: center; }
+.temp-big { font-size: 58px; line-height: 62px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.temp-big .deg { margin-left: 1px; font-size: 30px; vertical-align: 22px; color: var(--label2); }
+.is-off .temp-big { color: var(--label2); }
+.temp-sub { margin-top: 8px; font-size: var(--fs2); line-height: var(--lh2); text-align: center; color: var(--label2); font-variant-numeric: tabular-nums; }
+.temp-range { margin-top: 10px; }
+.card-val { font-size: var(--fs2); line-height: var(--lh2); font-weight: 600; color: var(--label2); }
+.card-head.spaced + .cat-grid { margin-top: 0; }
+.cat-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cat-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cat-btn.is-disabled { opacity: .35; }
+:is([data-opt], [data-setfan]).is-disabled { pointer-events: auto; }    /* a greyed option still answers a tap, with a note saying why it can't be used */
+.mode-grid .cat-btn.is-active { background: var(--mc); color: #fff; }   /* each mode has its own colour */
+.is-off .cat-btn.is-active { background: var(--fill-press); color: var(--label); }
+.is-off .mode-grid .cat-btn.is-active { box-shadow: inset 0 0 0 2px var(--mc); }
+html[data-size="large"] .sc-tile :is(.sc-label, .sc-value) { white-space: normal; }
+.sc-tile.is-na { opacity: .45; }
+.sc-tile.is-armed .sc-icon { background: rgb(var(--ios-orange)); color: #fff; }
+
+/* the picture: the pre-rendered unit, the air it blows, and two badges */
+.ac-stage {
+  --glow: 142 142 147;
+  position: relative; height: 262px; margin: 16px 0 4px; border-radius: 20px; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(80% 60% at 50% 8%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, #eef1f5 0%, #e0e5eb 100%);
+  box-shadow: inset 0 0 0 var(--hair) rgba(0,0,0,.05);
+}
+html.dark .ac-stage {
+  background:
+    radial-gradient(80% 60% at 50% 8%, rgba(255,255,255,.08), rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, #18181b 0%, #0c0c0e 100%);
+  box-shadow: inset 0 0 0 var(--hair) rgba(255,255,255,.06);
+}
+@media (min-width: 740px) { .ac-stage { height: 300px; } }
+.ac-glow {   /* mode-coloured light on the wall under the unit */
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s ease, background .9s ease;
+  background: radial-gradient(70% 60% at 50% 72%, rgb(var(--glow) / .28), rgb(var(--glow) / 0) 70%);
+}
+.ac-stage.on .ac-glow { opacity: 1; }
+.ac-img {
+  position: absolute; left: 50%; top: 12px; z-index: 1; width: min(80%, 400px); aspect-ratio: 640 / 466; transform: translateX(-50%);
+  container-type: inline-size;
+  transition: filter .6s ease, opacity .6s ease;
+}
+.ac-img.front { width: min(86%, 440px); top: 22px; }
+html.dark .ac-img { filter: brightness(.9) contrast(1.04); }
+.ac-stage.offline .ac-img { filter: grayscale(1) opacity(.55); }
+.ac-unitcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ac-pwr { position: absolute; width: 1.6cqw; height: 1.6cqw; margin: -.8cqw; border-radius: 50%; background: transparent; transition: background .5s ease, box-shadow .5s ease; }
+.ac-stage.on .ac-pwr { background: #4c8dff; box-shadow: 0 0 1.4cqw #3b7dff; }   /* blue, like the unit's own indicator */
+.ac-air { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; filter: blur(1.6px); }
+.ac-air.gl { filter: none; }   /* the GPU-drawn air is soft already: no live blur filter over a canvas that changes every frame */
+.ac-badge {   /* Eco and Powerful, in the corner */
+  position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 38px; height: 38px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; color: #fff; background: rgb(var(--ios-green));
+  opacity: 0; transform: scale(.6); transition: opacity 0.245s ease, transform 0.35s var(--spring); pointer-events: none;
+}
+.ac-badge [data-icon] { width: 20px; height: 20px; }
+.ac-badge.pow { background: rgb(var(--ios-orange)); }
+.ac-badge.show { opacity: 1; transform: none; }
+#ac-eco.show + #ac-pow.show { right: 58px; }
+
+/* ------------------------------ Remote: Room Now, Energy Today ------------------------------ */
+.qv-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.qv-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qv { display: flex; flex-direction: column; min-width: 0; }
+.qv-val { font-size: 26px; line-height: 32px; font-weight: 600; }
+.qv-lbl, .qv-sub, .qv-foot { font-size: var(--fs2); line-height: var(--lh2); color: var(--label2); }
+.qv-foot { margin-top: 6px; }
+
+/* ------------------------------ Remote: Weather (now, the next 12 hours, the next 5 days) ------------------------------ */
+.wxc-now { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.wxc-now .wxi svg { width: 46px; height: 46px; }
+.wxc-temp { font-size: 46px; line-height: 50px; font-weight: 300; }
+.wxc-text { min-width: 0; }
+.wxc-text .l1 { display: block; font-weight: 600; line-height: var(--lh); }
+.wxc-text .l2 { display: block; font-size: var(--fs2); line-height: var(--lh2); color: var(--label2); }
+.wxc-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 14px; padding: 10px 0; border: solid var(--sep); border-width: var(--hair) 0; }
+.wxc-h { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; line-height: 18px; color: var(--label2); }
+.wxc-h svg { width: 22px; height: 22px; }
+.wxc-h .t { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label); }
+.wxc-h .r { font-size: 12px; line-height: 16px; min-height: 16px; font-weight: 600; color: #3d9bff; }
+.wxc-days { margin-top: 4px; }
+.wxc-d { display: grid; grid-template-columns: 56px 24px 38px 30px minmax(0, 1fr) 30px; align-items: center; gap: 8px; height: 36px; font-size: 15px; line-height: 20px; }
+.wxc-d + .wxc-d { border-top: var(--hair) solid var(--sep); }
+.wxc-d svg { width: 21px; height: 21px; }
+.wxc-d .rp { font-size: 12px; line-height: 16px; font-weight: 600; color: #3d9bff; }
+.wxc-d .lo { color: var(--label2); text-align: right; }
+.wxc-bar { position: relative; height: 6px; border-radius: 3px; background: var(--track); }
+.wxc-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: rgb(var(--tc)); }
+.wxc-empty { margin-top: 8px; font-size: 15px; line-height: 20px; color: var(--label2); }
+.wxc-empty .tint-btn { margin-top: 12px; }
+
+/* ------------------------------ Usage and History ------------------------------ */
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { min-width: 0; padding: 14px 8px 13px 10px; }
+.stat > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.stat-val { margin-top: 2px; font-size: 20px; line-height: 25px; font-weight: 700; }
+.stat-unit { font-size: 13px; line-height: 1; font-weight: 600; color: var(--label2); }
+.stat-sub { font-size: 12px; line-height: 16px; color: var(--label2); }
+@media (min-width: 740px) { .stat-grid { gap: 20px; } .stat { padding: 16px; } .stat-val { font-size: 26px; line-height: 32px; } }
+.period-nav { display: flex; align-items: center; gap: 12px; margin: 16px 0 6px; }
+.period-mid { flex: 1; min-width: 0; text-align: center; }
+.period-title { display: block; font-size: 17px; line-height: 22px; font-weight: 600; }
+.period-total { display: block; font-size: 13px; line-height: 18px; color: var(--label2); font-variant-numeric: tabular-nums; }
+.chart-read { min-height: 44px; padding: 2px 0 6px; font-size: 13px; line-height: 18px; text-align: center; color: var(--label2); font-variant-numeric: tabular-nums; }
+.chart-read b { font-weight: 600; color: var(--label); }
+.chart-opts { margin-top: 14px; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--label2); }
+.legend .key { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.legend .key i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex-shrink: 0; }
+.legend .key b { font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+.legend .key.dash i { height: 2px; border-radius: 1px; background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+.legend .chip { margin-left: auto; }
+.en-table-wrap { max-height: 300px; overflow: auto; }
+.en-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.en-table :is(th, td) { padding: 6px 4px; text-align: right; }
+.en-table :is(th, td):first-child { text-align: left; }
+.en-table th { font-weight: 600; color: var(--label2); }
+.en-table td { border-top: var(--hair) solid var(--sep); }
+
+/* the charts (inline SVG; what a glass picture can't take from a style sheet, like a dash pattern, is an attribute in the SVG) */
+.chart { position: relative; height: 210px; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart text { font-size: 11px; fill: var(--label2); font-variant-numeric: tabular-nums; font-family: inherit; }
+.chart.qv-chart { height: 78px; margin-top: 12px; }   /* the small ones on the Remote */
+.qv-chart .bar { fill: var(--u1); }
+.qv-chart .bar.past { opacity: .55; }
+.chart .grid { stroke: var(--sep); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .base { stroke: var(--label3); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .u1 { fill: var(--u1); }
+.chart .dim { opacity: .38; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hitz { fill: transparent; cursor: crosshair; }
+.chart .ln { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ln.t { stroke: rgb(var(--tc)); } .chart .ln.h { stroke: rgb(var(--hc)); } .chart .ln.o { stroke: rgb(var(--oc)); stroke-width: 1.5; }
+.chart .band.t { fill: rgb(var(--tc) / .16); } .chart .band.h { fill: rgb(var(--hc) / .16); }
+.chart .cursor { stroke: var(--label2); stroke-width: 1; }
+.chart .dotp { stroke: var(--cell); stroke-width: 2; }
+.chart .dotp.t { fill: rgb(var(--tc)); } .chart .dotp.h { fill: rgb(var(--hc)); } .chart .dotp.o { fill: rgb(var(--oc)); }
+
+/* ------------------------------ Edit: the bar on top names each card, so its own title steps aside (as the kit's do) ------------------------------ */
+.editing [data-card] > .card-head:not(.spaced) { display: none; }
+
+/* ------------------------------ messages: the toast grows to fit a long one (up to four lines) ------------------------------ */
+#toast { height: auto; min-height: 44px; width: max-content; max-width: min(calc(100vw - 32px), 520px); padding: 12px 20px 12px 18px; white-space: normal; line-height: 20px; }
+#toast-text { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+
+/* ============================== Colourful theme ==============================
+   Only the page background is coloured: a flat, vivid colour that follows what the selected unit is doing
+   (red heating, blue cooling, teal drying, green auto, slate fan, graphite off). The cards stay standard
+   iOS panels, white in the Light style and dark in the Dark style, and the Liquid Glass is left untinted:
+   it shows whatever is behind it, exactly as in the other themes. */
+html.colourful.dark { --mbg: #0a3a8f; }   /* deep, rich versions of each colour */
+html.colourful.dark.mood-heat { --mbg: #7d1a12; }
+html.colourful.dark.mood-dry  { --mbg: #04525e; }
+html.colourful.dark.mood-fan  { --mbg: #24243a; }
+html.colourful.dark.mood-auto { --mbg: #0d4d25; }
+html.colourful.dark.mood-off  { --mbg: #1b1b23; }
+html.colourful:not(.dark) { --mbg: #2f7cf6; }
+html.colourful.mood-heat:not(.dark) { --mbg: #f04a2e; }
+html.colourful.mood-dry:not(.dark)  { --mbg: #0fa3b8; }
+html.colourful.mood-fan:not(.dark)  { --mbg: #8a8aa0; }
+html.colourful.mood-auto:not(.dark) { --mbg: #22a855; }
+html.colourful.mood-off:not(.dark)  { --mbg: #9c9cac; }
+html.colourful { --bg: var(--mbg); }
+/* Colourful Dark: cards one step lighter than plain Dark (a neutral grey, no tint), so they stand clear of the deep
+   colour behind them */
+html.colourful.dark { --cell: #38383c; }
+html.colourful body { transition: background-color 0.35s ease; }
+/* a mood change in Colourful glides the colour itself (setMood adds the class); the page then follows it exactly */
+@property --mbg { syntax: '<color>'; inherits: true; initial-value: #2f7cf6; }
+html.mood-fade { transition: --mbg 0.294s ease; }
+html.mood-fade body { transition: none; }
+/* text that sits straight on the colour is white in both styles */
+html.colourful .screen > .large-title, html.colourful .title-row .large-title,
+html.colourful .section-label, html.colourful .section-foot, html.colourful .edit-footer .hint { color: #fff; }
+html.colourful .section-label { opacity: .9; }
+html.colourful .section-foot { opacity: .82; }
+html.colourful .title-link, html.colourful .section-label button { color: #fff; font-weight: 600; }
+/* On the glass, text in the accent colour gets a light tint of it, or a deep shade in the Light style: the accent itself would melt
+   into a page of about the same brightness. (body > i: what the held lens reads its colour from.) */
+html.colourful.dark :is(#ios-tabbar, body > i) { --accent: var(--lit); }
+html.colourful:not(.dark) :is(#ios-tabbar, body > i), html:not(.dark)[data-accent="yellow"] :is(#ios-tabbar, body > i) { --accent: var(--ink); }
+html.colourful:not(.dark) #app-header { --ios-green: 0 104 44; }
+html                         { --lit: 142 229 159; --ink: 0 97 38; }   /* green, the default */
+html[data-accent="blue"]     { --lit: 168 206 255; --ink: 0 75 150; }
+html[data-accent="indigo"]   { --lit: 193 197 254; --ink: 67 57 160; }
+html[data-accent="purple"]   { --lit: 227 182 255; --ink: 105 40 138; }
+html[data-accent="pink"]     { --lit: 254 178 191; --ink: 142 13 60; }
+html[data-accent="red"]      { --lit: 254 181 174; --ink: 144 16 26; }
+html[data-accent="orange"]   { --lit: 254 192 128; --ink: 118 69 0; }
+html[data-accent="yellow"]   { --lit: 250 216 111; --ink: 97 78 0; }
+html[data-accent="teal"]     { --lit: 69 225 250; --ink: 3 84 96; }
+html[data-accent="graphite"] { --lit: 207 209 214; --ink: 75 77 84; }

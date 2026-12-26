@@ -1,0 +1,29 @@
+# Weekly pull requests for everything this project depends on. New releases wait a few days first, so a hijacked one has
+# time to be noticed; security fixes don't wait.
+version: 2
+updates:
+  - package-ecosystem: npm            # the server
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 5 }
+    open-pull-requests-limit: 5
+    groups:
+      server:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm            # the page's build tool
+    directory: /web
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 5 }
+
+  - package-ecosystem: docker         # the base image in the Dockerfile
+    directory: /
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 5 }
+    groups:
+      actions:
+        patterns: ["*"]

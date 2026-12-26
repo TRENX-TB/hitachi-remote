@@ -1,0 +1,649 @@
+<!-- iOS 18+ haptics: tapping this hidden switch makes the Taptic Engine tick (no vibrate() on iPhone) -->
+<label id="haptic" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+
+<script>
+/* before first paint: the Colourful theme and its mood, so the page doesn't flash */
+(function () { try {
+  var d = document.documentElement, t = JSON.parse(localStorage.getItem('hr_ui.apptheme') || 'null'), m = JSON.parse(localStorage.getItem('hr_ui.mood') || '"cool"');
+  if (t === 'colourful') { d.classList.add('colourful', 'mood-' + m); }   /* light or dark comes from the engine's own saved theme */
+} catch (e) {} })();
+</script>
+<!-- ================================================================== HEADER -->
+<header id="app-header">
+  <div class="hdr">
+    <div class="hdr-left">
+      <button id="nav-back-btn" data-glm class="hidden glass glass-btn" aria-label="Back" onclick="handleBackNavigation()"><span data-icon="back"></span></button>
+      <label id="nav-status-pill" data-glm class="glass glass-btn unit-pill" title="Choose air conditioner"><span class="dot off" id="status-dot"></span><span id="status-text" class="truncate">Connecting…</span><span data-icon="updown" class="pill-chev"></span><select class="native-select" id="unit-sel" aria-label="Air conditioner"></select></label>
+    </div>
+    <h1 id="header-title" class="is-collapsed">Remote</h1>
+    <div id="header-ctrls" data-glm class="glass">
+      <button class="hbtn" onclick="cycleTheme()" aria-label="Theme: light, dark or colourful"><span data-icon="moon" id="hdr-theme-ic"></span></button>
+      <button class="hbtn" id="hdr-alloff" aria-label="Turn all units off"><span data-icon="power"></span></button>
+    </div>
+  </div>
+</header>
+
+<main id="app-main">
+
+  <!-- ================================================================== REMOTE (home): one set of controls for the unit picked in the list -->
+  <section id="screen-home" class="screen" data-tab="home" data-title="Remote">
+    <div class="title-row"><h2 class="large-title">Remote</h2><div class="title-acts"><button class="title-btn glass glass-btn" data-action="search" data-glm aria-label="Search"><span data-icon="search"></span></button><button id="home-edit" class="title-link">Edit</button></div></div>
+    <div id="home-grid">
+
+
+      <div class="card pad" data-card="climate" data-title="Controls" data-col="L" id="c-main">
+        <div class="unit-head">
+          <span class="tile tile-lg" data-r="tile"><span data-icon="snow"></span></span>
+          <span class="flex-1 min-w-0"><span class="card-cap truncate" data-r="cap">—</span><span class="big-name" data-r="name">—</span></span>
+          <button class="sw-btn" data-power aria-label="Power" data-search="Power" data-kw="on off"><span class="switch" role="switch" aria-checked="false" data-r="sw"><span class="knob"></span></span></button>
+        </div>
+        <div class="ac-stage" id="ac-stage">
+          <i class="ac-glow" aria-hidden="true"></i>
+          <div class="ac-img" id="ac-img"><canvas class="ac-unitcv" id="ac-unitcv" aria-hidden="true"></canvas><span class="ac-pwr"></span></div>
+          <span class="ac-badge" id="ac-eco" title="Eco"><span data-icon="leaf"></span></span>
+          <span class="ac-badge pow" id="ac-pow" title="Powerful"><span data-icon="bolt"></span></span>
+          <canvas class="ac-air" id="ac-air" aria-hidden="true"></canvas>
+        </div>
+        <div class="temp-ctl" data-search="Temperature" data-kw="target setpoint warmer colder">
+          <button class="fill-btn temp-btn" data-tstep="-1" aria-label="Colder"><span data-icon="minus"></span></button>
+          <div class="temp-mid"><div class="temp-big" data-r="target">—</div></div>
+          <button class="fill-btn temp-btn" data-tstep="1" aria-label="Warmer"><span data-icon="plus"></span></button>
+        </div>
+        <div class="temp-sub" data-r="tsub">—</div>
+        <input type="range" class="slider temp-range" id="t-range" min="16" max="32" step="0.5" value="22" aria-label="Target temperature">
+        <div class="card-head spaced"><span class="card-cap">Mode</span><span class="card-val" data-r="modev">—</span></div>
+        <div class="cat-grid five mode-grid" data-search="Mode" data-kw="cool heat dry fan auto">
+          <button class="cat-btn" data-setmode="cool" style="--mc:#0a84ff"><span data-icon="snow"></span>Cool</button>
+          <button class="cat-btn" data-setmode="heat" style="--mc:#ff9f0a"><span data-icon="sun"></span>Heat</button>
+          <button class="cat-btn" data-setmode="dry" style="--mc:#30b0c7"><span data-icon="drop"></span>Dry</button>
+          <button class="cat-btn" data-setmode="fan" style="--mc:#8e8e93"><span data-icon="fan"></span>Fan</button>
+          <button class="cat-btn" data-setmode="auto" style="--mc:#30d158"><span data-icon="auto"></span>Auto</button>
+        </div>
+        <div class="card-head spaced"><span class="card-cap">Fan Speed</span><span class="card-val" data-r="fanv">—</span></div>
+        <div class="cat-grid" data-search="Fan speed" data-kw="low medium high auto">
+          <button class="cat-btn" data-setfan="auto"><span data-icon="auto"></span>Auto</button>
+          <button class="cat-btn" data-setfan="low"><span data-icon="fan2"></span>Low</button>
+          <button class="cat-btn" data-setfan="medium"><span data-icon="fan3"></span>Med</button>
+          <button class="cat-btn" data-setfan="high"><span data-icon="fan4"></span>High</button>
+        </div>
+        <div class="card-head spaced"><span class="card-cap">Options</span></div>
+        <div class="cat-grid" data-search="Swing, Eco, Powerful, Silent" data-kw="louver swing eco powerful boost silent quiet">
+          <button class="cat-btn" data-opt="swing"><span data-icon="swing"></span>Swing</button>
+          <button class="cat-btn" data-opt="eco"><span data-icon="leaf"></span>Eco</button>
+          <button class="cat-btn" data-opt="powerful"><span data-icon="bolt"></span>Powerful</button>
+          <button class="cat-btn" data-opt="silent"><span data-icon="silent"></span>Silent</button>
+        </div>
+        <div class="card-head spaced"><span class="card-cap">Sleep &amp; Timers</span><span class="card-val" data-r="timerv"></span></div>
+        <div class="cat-grid three" data-search="GoodSleep, On Timer, Off Timer" data-kw="sleep night timer on off countdown">
+          <button class="cat-btn" data-opt="goodSleep"><span data-icon="sleep"></span>GoodSleep</button>
+          <label class="cat-btn" data-timer="on"><span data-icon="timerOn"></span><span data-r="ton">On Timer</span><select class="native-select" aria-label="On timer"></select></label>
+          <label class="cat-btn" data-timer="off"><span data-icon="timerOff"></span><span data-r="toff">Off Timer</span><select class="native-select" aria-label="Off timer"></select></label>
+        </div>
+      </div>
+
+      <div class="card pad" data-card="room" data-title="Room Now" data-col="R">
+        <div class="card-head"><span class="card-cap">Room Now</span><button class="card-link" data-goto="history">History</button></div>
+        <div class="qv-row" data-search="Room temperature and humidity" data-kw="indoor outdoor humidity temperature now">
+          <div class="qv"><span class="qv-lbl">Temperature</span><span class="qv-val tnum" id="qv-temp">—</span></div>
+          <div class="qv"><span class="qv-lbl">Humidity</span><span class="qv-val tnum" id="qv-hum">—</span></div>
+          <div class="qv"><span class="qv-lbl">Outdoor</span><span class="qv-val tnum" id="qv-out">—</span></div>
+        </div>
+        <div class="qv-chart chart" id="qv-spark" role="img" aria-label="Room temperature today"></div>
+        <div class="qv-foot" id="qv-room-foot">Today’s room temperature</div>
+      </div>
+
+      <div class="card pad" data-card="weather" data-title="Weather" data-col="R">
+        <div class="card-head"><span class="card-cap" id="wxc-place">Weather</span><button class="card-link" data-push="weather">Change</button></div>
+        <div id="wxc-body" data-search="Weather forecast" data-kw="weather forecast rain outside tomorrow week"></div>
+      </div>
+
+      <div class="card pad" data-card="usage" data-title="Energy Today" data-col="R">
+        <div class="card-head"><span class="card-cap">Energy Today</span><button class="card-link" data-goto="energy">Usage</button></div>
+        <div class="qv-row two" data-search="Energy used today" data-kw="energy cost today kwh month">
+          <div class="qv"><span class="qv-lbl">Today</span><span class="qv-val tnum" id="qv-en-cost">—</span><span class="qv-sub tnum" id="qv-en-kwh">—</span></div>
+          <div class="qv"><span class="qv-lbl">This Month</span><span class="qv-val tnum" id="qv-mo-cost">—</span><span class="qv-sub tnum" id="qv-mo-kwh">—</span></div>
+        </div>
+        <div class="qv-chart chart" id="qv-bars" role="img" aria-label="Energy used each hour today"></div>
+        <div class="qv-foot" id="qv-en-foot">kWh each hour today</div>
+      </div>
+
+      <div data-card="modes" data-title="Special Modes" data-col="R">
+        <div class="section-label"><span>Special Modes</span></div>
+        <div class="sc-grid">
+          <button class="sc-tile" data-feat="frostWash" data-search="FrostWash" data-kw="clean mold coil"><span class="sc-icon"><span data-icon="frost"></span></span><span class="sc-text"><span class="sc-label">FrostWash</span><span class="sc-value">—</span></span></button>
+          <button class="sc-tile" data-feat="leaveHome" data-search="Leave Home" data-kw="away frost guard 10"><span class="sc-icon"><span data-icon="away"></span></span><span class="sc-text"><span class="sc-label">Leave Home</span><span class="sc-value">—</span></span></button>
+        </div>
+      </div>
+
+    </div>
+    <div class="edit-footer"><span class="hint">Drag ≡ to reorder · eye hides a card</span><button id="home-reset">Reset</button></div>
+  </section>
+
+
+  <!-- ================================================================== ENERGY -->
+  <section id="screen-energy" class="screen hidden" data-tab="energy" data-title="Usage">
+    <div class="title-row"><h2 class="large-title">Usage</h2><div class="title-acts"><button class="title-link" id="en-rates-link" data-push="rates">Rates</button></div></div>
+    <div class="stack-lg">
+      <div class="stat-grid">
+        <div class="card stat" data-search="Today's cost" data-kw="energy cost today spend"><span class="card-cap">Today</span><span class="stat-val" id="sum-today">—</span><span class="stat-sub" id="sum-today-sub">—</span></div>
+        <div class="card stat" data-search="This month's cost" data-kw="energy cost month spend bill"><span class="card-cap">This Month</span><span class="stat-val" id="sum-month">—</span><span class="stat-sub" id="sum-month-sub">—</span></div>
+        <div class="card stat" data-search="Total kWh" data-kw="energy total kwh all time"><span class="card-cap">Total Used</span><span class="stat-val" id="sum-all">—</span><span class="stat-sub" id="sum-all-sub">—</span></div>
+      </div>
+      <div class="card pad" id="en-card" data-search="Energy graph" data-kw="chart graph usage kwh cost daily weekly monthly yearly">
+        <div class="seg" id="en-view" style="--n:4"><span class="seg-thumb"></span><button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button><button data-v="year">Year</button></div>
+        <div class="period-nav">
+          <button class="fill-btn round-btn" id="en-prev" aria-label="Previous period"><span data-icon="back"></span></button>
+          <button class="period-mid" id="en-today" aria-label="Back to the current period"><span class="period-title" id="en-title">—</span><span class="period-total" id="en-total">—</span></button>
+          <button class="fill-btn round-btn" id="en-next" aria-label="Next period"><span data-icon="chev"></span></button>
+        </div>
+        <div class="chart-read" id="en-read">Tap a bar for details</div>
+        <div class="chart" id="en-chart" role="img" aria-label="Energy chart"></div>
+        <div class="en-table-wrap hidden" id="en-table"></div>
+        <div class="legend" id="en-legend"></div>
+        <div class="chart-opts">
+          <div class="seg" id="en-metric" style="--n:2"><span class="seg-thumb"></span><button data-v="kwh">Energy (kWh)</button><button data-v="cost">Cost</button></div>
+        </div>
+      </div>
+      <div class="split-cols stack-lg">
+        <div>
+          <div class="section-label"><span id="en-break-label">Breakdown</span></div>
+          <div class="card overflow-hidden iconed" id="en-breakdown"></div>
+          <div class="section-foot" id="en-foot"></div>
+        </div>
+        <div>
+          <div class="section-label"><span>Tariff</span></div>
+          <div class="card overflow-hidden iconed">
+            <button class="row" data-push="rates" data-kw="price rate tariff electricity kwh peak off-peak currency">
+              <span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="coin"></span></span><span class="row-text"><span class="row-label">Electricity Rates</span><span class="row-sub" id="en-tariff-sub">—</span></span></span>
+              <span class="row-trail"><span data-icon="chev" class="chev"></span></span>
+            </button>
+            <a class="row" id="en-export" href="/api/energy/export.csv" download data-kw="csv download export spreadsheet">
+              <span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="download"></span></span><span class="row-label">Export Hourly CSV</span></span>
+              <span class="row-trail"><span data-icon="chev" class="chev"></span></span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== HISTORY: room temperature & humidity -->
+  <section id="screen-history" class="screen hidden" data-tab="history" data-title="History">
+    <div class="title-row"><h2 class="large-title">History</h2><div class="title-acts"><a class="title-link" id="cl-export" href="/api/climate/export.csv" download>Export</a></div></div>
+    <div class="stack-lg">
+      <div class="stat-grid">
+        <div class="card stat"><span class="card-cap">Now</span><span class="stat-val" id="cl-now">—</span><span class="stat-sub" id="cl-now-sub">—</span></div>
+        <div class="card stat"><span class="card-cap" id="cl-avg-cap">Average</span><span class="stat-val" id="cl-avg">—</span><span class="stat-sub" id="cl-avg-sub">—</span></div>
+        <div class="card stat"><span class="card-cap">Range</span><span class="stat-val" id="cl-range">—</span><span class="stat-sub" id="cl-range-sub">—</span></div>
+      </div>
+      <div>
+      <div class="card pad" id="cl-card" data-search="Temperature and humidity history" data-kw="history temperature humidity graph chart log">
+        <div class="seg" id="cl-view" style="--n:4"><span class="seg-thumb"></span><button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button><button data-v="year">Year</button></div>
+        <div class="period-nav">
+          <button class="fill-btn round-btn" id="cl-prev" aria-label="Previous period"><span data-icon="back"></span></button>
+          <button class="period-mid" id="cl-today" aria-label="Back to the current period"><span class="period-title" id="cl-title">—</span><span class="period-total" id="cl-total">—</span></button>
+          <button class="fill-btn round-btn" id="cl-next" aria-label="Next period"><span data-icon="chev"></span></button>
+        </div>
+        <div class="chart-read" id="cl-read">Tap the chart for details<br>&nbsp;</div>
+        <div class="chart" id="cl-chart" role="img" aria-label="Temperature and humidity chart"></div>
+        <div class="legend" id="cl-legend"></div>
+        <div class="chart-opts">
+          <div class="seg" id="cl-metric" style="--n:2"><span class="seg-thumb"></span><button data-v="temp">Temperature</button><button data-v="hum">Humidity</button></div>
+        </div>
+      </div>
+      <div class="section-foot" id="cl-foot">Readings are logged every minute to the server's database and kept as 5-minute averages.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== SCHEDULE -->
+  <section id="screen-schedule" class="screen hidden" data-tab="schedule" data-title="Schedule">
+    <div class="title-row"><h2 class="large-title">Schedule</h2><div class="title-acts"><button class="title-link" id="sched-add-top">Add</button></div></div>
+    <div class="narrow stack-lg">
+      <div>
+        <div class="card overflow-hidden iconed" id="sched-list"></div>
+        <div class="section-foot" id="sched-foot">Schedules run on the server, so they work with this page closed.</div>
+      </div>
+      <div>
+        <div class="section-label"><span>Recent Activity</span></div>
+        <div class="card overflow-hidden iconed" id="history-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== SETTINGS -->
+  <section id="screen-settings" class="screen hidden" data-tab="settings" data-title="More">
+    <h2 class="large-title">More</h2>
+    <div class="split-cols stack-lg">
+      <div class="stack-lg">
+        <div>
+          <div class="section-label"><span>Air Conditioners</span></div>
+          <div class="card overflow-hidden iconed"><div id="set-units"></div>
+            <button class="row accent" id="unit-add" data-kw="add new air conditioner unit"><span class="row-lead"><span class="tile" style="--t:rgb(var(--accent))"><span data-icon="plus"></span></span><span class="row-label">Add Air Conditioner</span></span></button>
+          </div>
+          <div class="section-foot">Tap a unit for its live status, name, IP address and maintenance. Pick which unit the Remote controls from the button at the top.</div>
+        </div>
+        <div>
+          <div class="section-label"><span>Connection</span></div>
+          <div class="card overflow-hidden iconed">
+            <button class="row" data-push="conn" data-kw="airCloud cloud home assistant mqtt esphome mock demo login">
+              <span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="link"></span></span><span class="row-text"><span class="row-label">Connection</span><span class="row-sub" id="set-conn-sub">—</span></span></span>
+              <span class="row-trail"><span data-icon="chev" class="chev"></span></span>
+            </button>
+            <button class="row" data-push="sensors" data-kw="room sensor tuya home assistant temperature humidity zigbee">
+              <span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="thermo"></span></span><span class="row-text"><span class="row-label">Room Sensors</span><span class="row-sub" id="set-sensors-sub">—</span></span></span>
+              <span class="row-trail"><span data-icon="chev" class="chev"></span></span>
+            </button>
+            <button class="row" data-push="weather" data-kw="weather outdoor outside temperature location town open-meteo">
+              <span class="row-lead"><span class="tile" style="--t:#30b0c7"><span data-icon="cloud"></span></span><span class="row-text"><span class="row-label">Outdoor Weather</span><span class="row-sub" id="set-weather-sub">—</span></span></span>
+              <span class="row-trail"><span data-icon="chev" class="chev"></span></span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="section-label"><span>About</span></div>
+          <div class="card overflow-hidden iconed">
+            <div class="row static"><span class="row-lead"><span class="tile" style="--t:#8e8e93"><span data-icon="info"></span></span><span class="row-label">Version</span></span><span class="row-value tnum" id="ab-version">—</span></div>
+            <div class="row static"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-text"><span class="row-label">Server Time Zone</span><span class="row-sub">Set with TZ</span></span></span><span class="row-value small" id="ab-tz">—</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="section-label"><span>Logged Data</span></div>
+          <div class="card overflow-hidden iconed">
+            <div class="row static" data-kw="database sqlite storage saved"><span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="server"></span></span><span class="row-text"><span class="row-label">Database</span><span class="row-sub mono truncate" id="ab-db">—</span></span></span><span class="row-value tnum" id="ab-size">—</span></div>
+            <div class="row static"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="thermo"></span></span><span class="row-text"><span class="row-label">Temperature &amp; Humidity</span><span class="row-sub" id="ab-cl">—</span></span></span></div>
+            <div class="row static"><span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="chart"></span></span><span class="row-text"><span class="row-label">Energy Use</span><span class="row-sub" id="ab-en">—</span></span></span></div>
+            <a class="row" href="/api/climate/export.csv" download data-kw="export csv temperature humidity"><span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="download"></span></span><span class="row-label">Export Temperature &amp; Humidity</span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
+            <a class="row" href="/api/energy/export.csv" download data-kw="export csv energy usage"><span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="download"></span></span><span class="row-label">Export Energy Use</span></span><span class="row-trail"><span data-icon="chev" class="chev"></span></span></a>
+          </div>
+          <div class="section-foot">Everything is saved in the SQLite database in your appdata folder, so history survives restarts and updates. Readings older than two weeks are packed into hourly averages to keep the file small.</div>
+        </div>
+        <div>
+          <div class="section-label"><span>Clear History</span></div>
+          <div class="card overflow-hidden iconed">
+            <button class="row" data-clear="climate" data-kw="delete clear temperature humidity history"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="trash"></span></span><span class="row-label">Clear Temperature &amp; Humidity</span></span></button>
+            <button class="row" data-clear="energy" data-kw="delete clear energy usage history"><span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="trash"></span></span><span class="row-label">Clear Energy Use</span></span></button>
+            <button class="row danger" data-clear="all" data-kw="delete clear all data history reset"><span class="row-lead"><span class="tile" style="--t:#ff453a"><span data-icon="trash"></span></span><span class="row-label">Clear All Logged Data</span></span></button>
+          </div>
+          <div class="section-foot">Tap twice to confirm. Names, schedules, rates and connection settings are kept.</div>
+        </div>
+      </div>
+      <div class="stack-lg">
+        <!-- APPEARANCE: the kit's rows (its script uses every id and onclick here), with this app's own Theme rows on top -->
+        <div>
+          <div class="section-label"><span>Appearance</span></div>
+          <div class="card overflow-hidden iconed" id="appearance-card">
+            <div class="row block" data-kw="theme dark light colourful colorful mode">
+              <span class="row-lead"><span class="tile" style="--t:#3a3a3c"><span data-icon="moon"></span></span><span class="row-text"><span class="row-label">Theme</span><span class="row-sub">Colourful follows what the unit is doing</span></span></span>
+              <div id="seg-theme" class="seg" style="--n:3"><span class="seg-thumb"></span><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="colourful">Colourful</button></div>
+            </div>
+            <div class="row block hidden" id="colour-tone">
+              <span class="row-sub">Colourful Style</span>
+              <div id="seg-ctone" class="seg" style="--n:2"><span class="seg-thumb"></span><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+            </div>
+            <div class="row block" data-kw="text font bigger smaller">
+              <span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="textsize"></span></span><span class="row-label">Display Size</span></span>
+              <div id="seg-size" class="seg" style="--n:3"><span class="seg-thumb"></span>
+                <button data-v="compact" onclick="setUiSize('compact')">Compact</button><button data-v="regular" onclick="setUiSize('regular')">Regular</button><button data-v="large" onclick="setUiSize('large')">Large</button>
+              </div>
+            </div>
+            <button class="row" onclick="toggleMonoIcons()" data-kw="grey monochrome"><span class="row-lead"><span class="tile" style="--t:#8e8e93"><span data-icon="grid"></span></span><span class="row-label">Monochrome Icons</span></span><span id="sw-mono" class="switch" role="switch" aria-checked="false"><span class="knob"></span></span></button>
+            <div class="row block" data-kw="colour color tint">
+              <span class="row-lead"><span class="tile"><span data-icon="palette"></span></span><span class="row-label">Accent Colour</span></span>
+              <div id="accent-picker" class="swatches" role="radiogroup"></div>
+            </div>
+            <div class="row block" data-kw="blur tint clear transparency">
+              <span class="row-lead"><span class="tile" style="--t:#30b0c7"><span data-icon="drop"></span></span><span class="row-label">Liquid Glass</span></span>
+              <div>
+                <div class="slider-row">
+                  <span data-icon="layers" class="ico"></span>
+                  <div class="slider-box"><input id="tint-range" class="slider" type="range" min="0" max="100" step="1" value="41" data-detents="0,50,100" data-snap="4" oninput="setGlassAmt(this.value)" aria-label="Glass: clear, blurred or tinted"><i class="tick"></i></div>
+                  <span data-icon="layersfill" class="ico"></span>
+                </div>
+                <div class="slider-ends"><span>Clear</span><span>Blur</span><span>Tinted</span></div>
+              </div>
+              <div class="ctl-note">Slide right for more blur. Past the middle the blur eases off as the glass is tinted for more contrast.</div>
+            </div>
+            <div class="row block" data-kw="webgl liquid performance classic battery">
+              <span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="gauge"></span></span><span class="row-text"><span class="row-label">Glass Quality</span><span class="row-sub" id="perf-note">Classic blur</span></span></span>
+              <div id="seg-perf" class="seg" style="--n:4"><span class="seg-thumb"></span>
+                <button data-v="simple" onclick="setPerf('simple')">Classic</button><button data-v="low" onclick="setPerf('low')">Low</button><button data-v="medium" onclick="setPerf('medium')">Medium</button><button data-v="high" onclick="setPerf('high')">High</button>
+              </div>
+            </div>
+            <button class="row" onclick="toggleRefraction()" data-kw="lens bend fringe">
+              <span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="lens"></span></span><span class="row-text"><span class="row-label">Refraction</span><span class="row-sub">Lensing at the glass edges</span></span></span>
+              <span id="sw-refract" class="switch" role="switch" aria-checked="true"><span class="knob"></span></span>
+            </button>
+            <div class="row block" id="refract-amount">
+              <span class="row-sub">Amount</span>
+              <div class="slider-row"><span class="end">Less</span><input id="refract-range" class="slider" type="range" min="0" max="100" step="1" value="50" oninput="setRefraction(this.value)" aria-label="Refraction amount"><span class="end">More</span></div>
+              <span class="row-sub">Smoothness</span>
+              <div class="slider-row"><span class="end">Crisp</span><input id="smooth-range" class="slider" type="range" min="0" max="100" step="1" value="50" oninput="setSmoothness(this.value)" aria-label="Refraction smoothness"><span class="end">Soft</span></div>
+            </div>
+            <button class="row" onclick="resetAppearance()"><span class="row-lead"><span class="tile" style="--t:#ff453a"><span data-icon="refresh"></span></span><span id="reset-label" class="row-label danger">Reset Appearance</span></span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: unit settings -->
+  <section class="screen sub hidden narrow" id="screen-unit" data-title="Unit">
+    <h2 class="large-title" id="unit-title">Unit</h2>
+    <div class="stack-lg">
+      <div>
+        <div class="card overflow-hidden iconed">
+          <div class="row block">
+            <span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="pencil"></span></span><span class="row-label">Name</span></span>
+            <div class="flex gap-2"><input class="field" id="unit-name" maxlength="40" placeholder="e.g. Living Room AC" autocomplete="off"><button class="tint-btn chip" id="unit-name-save">Save</button></div>
+          </div>
+          <label class="row">
+            <span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="thermo"></span></span><span class="row-text"><span class="row-label">Temperature Step</span><span class="row-sub">For the − and + buttons and the slider</span></span></span>
+            <span class="row-trail"><span class="row-value" id="unit-step-v">0.5°</span><span data-icon="updown" class="chev"></span></span>
+            <select class="native-select" id="unit-step"><option value="0.5">0.5°</option><option value="1">1°</option></select>
+          </label>
+          <div class="row block" data-kw="swing speed louver flap slow fast animation">
+            <span class="row-lead"><span class="tile" style="--t:#30b0c7"><span data-icon="swing"></span></span><span class="row-text"><span class="row-label">Swing Speed</span><span class="row-sub">How fast the flap swings on the Remote</span></span></span>
+            <div class="seg" id="unit-swspeed" style="--n:3"><span class="seg-thumb"></span><button data-v="slow">Slow</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div>
+          </div>
+          <div class="row block" data-kw="facing angle view perspective picture left right front">
+            <span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="remote"></span></span><span class="row-text"><span class="row-label">Facing</span><span class="row-sub">How the unit is drawn on the Remote</span></span></span>
+            <div class="seg" id="unit-facing" style="--n:3"><span class="seg-thumb"></span><button data-v="left">Left</button><button data-v="front">Front</button><button data-v="right">Right</button></div>
+          </div>
+        </div>
+      </div>
+      <div id="unit-status"></div>
+      <div>
+        <div class="section-label"><span>Device</span></div>
+        <div class="card overflow-hidden iconed">
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#8e8e93"><span data-icon="info"></span></span><span class="row-label">Model</span></span><span class="row-value truncate" id="unit-model">—</span></div>
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="key"></span></span><span class="row-label">Device ID</span></span><span class="row-value truncate mono" id="unit-devid">—</span></div>
+        </div>
+        <div class="section-foot">Which physical unit this is comes from More → Connection.</div>
+      </div>
+      <div>
+        <div class="section-label"><span>IP Address</span><button id="unit-scan">Scan</button></div>
+        <div class="card form flex gap-2"><input class="field mono" id="unit-ip" placeholder="192.168.1.40" inputmode="decimal" autocapitalize="off" spellcheck="false"><button class="tint-btn chip" id="unit-ip-save">Save</button></div>
+        <div class="card overflow-hidden iconed mt-3 hidden" id="unit-scan-list"></div>
+        <div class="section-foot" id="unit-ip-foot">Tap Scan to find ESPHome units on your network, then pick one.</div>
+      </div>
+      <div>
+        <button class="fill-btn big-btn danger" id="unit-remove"><span class="row-label">Remove Air Conditioner</span></button>
+        <div class="section-foot" id="unit-remove-foot">Removes the unit and its logged history from this app. The unit itself is not changed.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: raw values -->
+  <section class="screen sub hidden narrow" id="screen-raw" data-title="Reported Values">
+    <h2 class="large-title" id="raw-title">Reported Values</h2>
+    <div class="stack">
+      <div class="card overflow-hidden" id="raw-list"></div>
+      <button class="fill-btn big-btn" id="raw-copy"><span data-icon="copy"></span>Copy as JSON</button>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: electricity rates -->
+  <section class="screen sub hidden narrow" id="screen-rates" data-title="Electricity Rates">
+    <h2 class="large-title">Electricity Rates</h2>
+    <div class="stack-lg">
+      <div>
+        <div class="card overflow-hidden iconed">
+          <label class="row">
+            <span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="coin"></span></span><span class="row-label">Currency</span></span>
+            <span class="row-trail"><span class="row-value" id="rt-cur-v">£</span><span data-icon="updown" class="chev"></span></span>
+            <select class="native-select" id="rt-cur">
+              <option value="£">£ Pound</option><option value="$">$ Dollar</option><option value="€">€ Euro</option><option value="A$">A$ Australian dollar</option>
+              <option value="NZ$">NZ$ New Zealand dollar</option><option value="C$">C$ Canadian dollar</option><option value="¥">¥ Yen / Yuan</option><option value="₹">₹ Rupee</option>
+              <option value="R">R Rand</option><option value="CHF">CHF Franc</option><option value="kr">kr Krona / Krone</option><option value="zł">zł Złoty</option>
+              <option value="R$">R$ Real</option><option value="₺">₺ Lira</option><option value="₩">₩ Won</option>
+            </select>
+          </label>
+          <div class="row block">
+            <span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-label">Tariff</span></span>
+            <div class="seg" id="rt-tariff" style="--n:2"><span class="seg-thumb"></span><button data-v="flat">Flat Rate</button><button data-v="tou">Peak / Off-Peak</button></div>
+          </div>
+        </div>
+      </div>
+      <div id="rt-flat">
+        <div class="section-label"><span>Price per kWh</span></div>
+        <div class="card overflow-hidden">
+          <div class="row block"><span class="row-label">Rate</span>
+            <div class="field-row"><span class="field-pre rt-sym">£</span><input class="field tnum" id="rt-flat-rate" inputmode="decimal" placeholder="0.245"><span class="row-hint">per kWh</span></div>
+          </div>
+        </div>
+      </div>
+      <div id="rt-tou" class="hidden">
+        <div class="section-label"><span>Peak &amp; Off-Peak</span></div>
+        <div class="card overflow-hidden">
+          <div class="row block"><span class="row-label">Peak rate</span>
+            <div class="field-row"><span class="field-pre rt-sym">£</span><input class="field tnum" id="rt-peak" inputmode="decimal" placeholder="0.30"><span class="row-hint">per kWh</span></div>
+          </div>
+          <div class="row block"><span class="row-label">Off-peak rate</span>
+            <div class="field-row"><span class="field-pre rt-sym">£</span><input class="field tnum" id="rt-off" inputmode="decimal" placeholder="0.09"><span class="row-hint">per kWh</span></div>
+          </div>
+          <div class="row"><span class="row-label">Off-peak starts</span><input class="field" type="time" id="rt-off-start" value="00:30"></div>
+          <div class="row"><span class="row-label">Off-peak ends</span><input class="field" type="time" id="rt-off-end" value="07:30"></div>
+        </div>
+        <div class="section-foot">Every other hour is charged at the peak rate. The window may cross midnight.</div>
+      </div>
+      <button class="tint-btn big-btn" id="rt-save">Save Rates</button>
+      <div>
+        <button class="fill-btn big-btn" id="rt-recalc"><span class="row-label">Recalculate History with These Rates</span></button>
+        <div class="section-foot">New usage is costed at the rate in force at the time. Recalculating re-prices everything already recorded.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: room sensors -->
+  <section class="screen sub hidden narrow" id="screen-sensors" data-title="Room Sensors">
+    <h2 class="large-title">Room Sensors</h2>
+    <div class="stack-lg">
+      <div>
+        <div class="section-label"><span>Home Assistant</span></div>
+        <div class="card overflow-hidden">
+          <div class="row block"><span class="row-label">URL</span><input class="field mono" id="rs-url" type="url" placeholder="http://192.168.1.10:8123" autocapitalize="off" spellcheck="false"></div>
+          <div class="row block"><span class="row-label">Long-lived access token</span><input class="field mono" id="rs-token" type="password" placeholder="Token" autocomplete="off"></div>
+        </div>
+        <div class="section-foot">The same details as Home Assistant under Connection. Create a token in Home Assistant under your profile → Security.</div>
+      </div>
+      <button class="fill-btn big-btn" id="rs-find"><span data-icon="search"></span>Find Sensors</button>
+      <div class="stack-lg" id="rs-units"></div>
+      <div>
+      <button class="tint-btn big-btn" id="rs-save">Save Sensors</button>
+      <div class="section-foot">Got a Tuya sensor? In Home Assistant add the <b>Tuya</b> integration and scan its QR code with the Smart Life app; the sensor then appears here. A chosen sensor replaces the unit’s own room reading on the Remote, in History and in its status.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: outdoor weather -->
+  <section class="screen sub hidden narrow" id="screen-weather" data-title="Outdoor Weather">
+    <h2 class="large-title">Outdoor Weather</h2>
+    <div class="stack-lg">
+      <div>
+        <div class="card overflow-hidden iconed">
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#30b0c7"><span data-icon="cloud"></span></span><span class="row-text"><span class="row-label" id="wx-now">—</span><span class="row-sub" id="wx-now-sub">—</span></span></span></div>
+          <div class="row block" data-kw="outdoor temperature weather use always missing">
+            <span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="thermo"></span></span><span class="row-text"><span class="row-label">Use for Outdoor Temperature</span></span></span>
+            <div class="seg" id="wx-mode" style="--n:3"><span class="seg-thumb"></span><button data-v="off">Off</button><button data-v="fallback">If Missing</button><button data-v="always">Always</button></div>
+          </div>
+        </div>
+        <div class="section-foot" id="wx-mode-foot">If Missing fills in the outdoor temperature only for units that don’t report their own.</div>
+      </div>
+      <div>
+        <div class="section-label"><span>Location</span></div>
+        <div class="card form flex gap-2"><input class="field" id="wx-q" placeholder="Town or city" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"><button class="tint-btn chip" id="wx-search">Search</button></div>
+        <div class="card overflow-hidden iconed mt-3 hidden" id="wx-results"></div>
+        <div class="section-foot">Weather from Open-Meteo, a free service with no account needed. Updated every 15 minutes, and logged with your room readings in History.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: connection -->
+  <section class="screen sub hidden narrow" id="screen-conn" data-title="Connection">
+    <h2 class="large-title">Connection</h2>
+    <div class="stack-lg">
+      <div>
+        <div class="card overflow-hidden iconed">
+          <label class="row" id="cn-backend-row">
+            <span class="row-lead"><span class="tile" style="--t:#5e5ce6"><span data-icon="link"></span></span><span class="row-text"><span class="row-label">Connect via</span><span class="row-sub row-value" id="cn-backend-v">Demo</span></span></span>
+            <span class="row-trail"><span data-icon="updown" class="chev"></span></span>
+            <select class="native-select" id="cn-backend">
+              <option value="mock">Demo (simulated units)</option><option value="aircloud">Hitachi airCloud Go (cloud)</option>
+              <option value="esphome">ESPHome by IP (local)</option><option value="homeassistant">Home Assistant</option><option value="mqtt">MQTT (local)</option>
+            </select>
+          </label>
+          <div class="row static"><span class="row-lead"><span class="tile" style="--t:#30d158"><span data-icon="wifi"></span></span><span class="row-label">Status</span></span><span class="row-value truncate" id="cn-status">—</span></div>
+          <label class="row" id="cn-poll-row">
+            <span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="refresh"></span></span><span class="row-label">Refresh Every</span></span>
+            <span class="row-trail"><span class="row-value" id="cn-poll-v">30 s</span><span data-icon="updown" class="chev"></span></span>
+            <select class="native-select" id="cn-poll"><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option></select>
+          </label>
+        </div>
+        <div class="section-foot" id="cn-foot"></div>
+      </div>
+
+      <!-- airCloud -->
+      <div class="conn-group stack-lg" data-backend="aircloud">
+        <div>
+          <div class="section-label"><span>airCloud Account</span></div>
+          <div class="card overflow-hidden">
+            <div class="row block"><span class="row-label">Email</span><input class="field" id="ac-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="you@example.com"></div>
+            <div class="row block"><span class="row-label">Password</span><input class="field" id="ac-password" type="password" autocomplete="current-password" placeholder="Password"></div>
+          </div>
+          <div class="section-foot">The same login as the airCloud Go app. It is stored in the container's database and only sent to Hitachi.</div>
+        </div>
+        <div>
+          <div class="section-label"><span>More airCloud Accounts</span></div>
+          <div class="stack" id="ac-accounts"></div>
+          <button class="fill-btn big-btn" id="ac-add"><span data-icon="plus"></span>Add Another Account</button>
+          <div class="section-foot">Have units on more than one airCloud Go login (say, yours and a family member’s)? Add each one here: their units are listed together below.</div>
+        </div>
+        <div>
+          <div class="section-label"><span>Units</span></div>
+          <div class="card overflow-hidden" id="ac-units"></div>
+          <div class="section-foot">Tap Test Connection, then pick which airCloud unit each one is (units from every account are listed). Leave a unit blank to use the next one not already taken.</div>
+        </div>
+        <div class="hidden" id="ac-found-wrap">
+          <div class="section-label"><span>Units Found</span><button id="ac-add-all">Add All</button></div>
+          <div class="card overflow-hidden iconed" id="ac-found"></div>
+          <div class="section-foot">Every unit on all your airCloud accounts. <b>Add</b> puts one in the app, already linked to the right account. <b>Add All</b> links your existing air conditioners first (same name first), then adds the rest.</div>
+        </div>
+      </div>
+
+      <!-- ESPHome by IP -->
+      <div class="conn-group stack-lg" data-backend="esphome">
+        <div>
+          <div class="section-label"><span>Units</span></div>
+          <div class="card overflow-hidden iconed" id="cn-esp-units"></div>
+          <div class="section-foot">Tap a unit to scan your network and pick its IP address.</div>
+        </div>
+        <div>
+          <div class="section-label"><span>Network</span></div>
+          <div class="card overflow-hidden">
+            <div class="row block"><span class="row-label">Network to scan</span><input class="field mono" id="es-subnet" placeholder="192.168.1" inputmode="decimal" autocapitalize="off" spellcheck="false"></div>
+            <div class="row block"><span class="row-label">Web server username (optional)</span><input class="field" id="es-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+            <div class="row block"><span class="row-label">Web server password (optional)</span><input class="field" id="es-pass" type="password" autocomplete="off"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Home Assistant -->
+      <div class="conn-group stack-lg" data-backend="homeassistant">
+        <div>
+          <div class="section-label"><span>Home Assistant</span></div>
+          <div class="card overflow-hidden">
+            <div class="row block"><span class="row-label">URL</span><input class="field mono" id="ha-url" type="url" placeholder="http://192.168.1.10:8123" autocapitalize="off" spellcheck="false"></div>
+            <div class="row block"><span class="row-label">Long-lived access token</span><input class="field mono" id="ha-token" type="password" placeholder="Token" autocomplete="off"></div>
+          </div>
+          <div class="section-foot">Create a token in Home Assistant under your profile → Security.</div>
+        </div>
+        <div class="stack-lg" id="ha-units"></div>
+      </div>
+
+      <!-- MQTT -->
+      <div class="conn-group stack-lg" data-backend="mqtt">
+        <div>
+          <div class="section-label"><span>MQTT Broker</span></div>
+          <div class="card overflow-hidden">
+            <div class="row block"><span class="row-label">Broker URL</span><input class="field mono" id="mq-url" placeholder="mqtt://192.168.1.10:1883" autocapitalize="off" spellcheck="false"></div>
+            <div class="row block"><span class="row-label">Username</span><input class="field" id="mq-user" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+            <div class="row block"><span class="row-label">Password</span><input class="field" id="mq-pass" type="password" autocomplete="off"></div>
+          </div>
+        </div>
+        <div class="stack-lg" id="mq-units"></div>
+      </div>
+
+      <datalist id="dl-devices"></datalist>
+      <datalist id="dl-sensors"></datalist>
+      <div class="stack" id="cn-actions">
+        <button class="fill-btn big-btn" id="cn-test"><span data-icon="search"></span>Test Connection</button>
+        <button class="tint-btn big-btn" id="cn-save">Save &amp; Connect</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== PUSHED: schedule editor -->
+  <section class="screen sub hidden narrow" id="screen-sched" data-title="Schedule">
+    <h2 class="large-title" id="ed-title">New Schedule</h2>
+    <div class="stack-lg">
+      <div class="card overflow-hidden iconed">
+        <label class="row">
+          <span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="remote"></span></span><span class="row-label">Unit</span></span>
+          <span class="row-trail"><span class="row-value" id="ed-unit-v">—</span><span data-icon="updown" class="chev"></span></span>
+          <select class="native-select" id="ed-unit"></select>
+        </label>
+        <div class="row"><span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="clock"></span></span><span class="row-label">Time</span></span><input class="field" type="time" id="ed-time" value="22:00"></div>
+        <div class="row block"><div class="days" id="ed-days"></div></div>
+      </div>
+      <div class="card overflow-hidden iconed">
+        <div class="row block"><div class="seg" id="ed-power" style="--n:2"><span class="seg-thumb"></span><button data-v="on">Turn On</button><button data-v="off">Turn Off</button></div></div>
+        <label class="row ed-on">
+          <span class="row-lead"><span class="tile" style="--t:#0a84ff"><span data-icon="auto"></span></span><span class="row-label">Mode</span></span>
+          <span class="row-trail"><span class="row-value" id="ed-mode-v">Cool</span><span data-icon="updown" class="chev"></span></span>
+          <select class="native-select" id="ed-mode"><option value="cool">Cool</option><option value="heat">Heat</option><option value="dry">Dry</option><option value="fan">Fan</option><option value="auto">Auto</option></select>
+        </label>
+        <div class="row ed-on">
+          <span class="row-lead"><span class="tile" style="--t:#ff9f0a"><span data-icon="thermo"></span></span><span class="row-label">Temperature</span></span>
+          <div class="stepper"><button class="fill-btn round-btn" id="ed-tdown" aria-label="Colder"><span data-icon="minus"></span></button><span class="val" id="ed-temp">22°</span><button class="fill-btn round-btn" id="ed-tup" aria-label="Warmer"><span data-icon="plus"></span></button></div>
+        </div>
+        <label class="row ed-on">
+          <span class="row-lead"><span class="tile" style="--t:#30b0c7"><span data-icon="fan"></span></span><span class="row-label">Fan Speed</span></span>
+          <span class="row-trail"><span class="row-value" id="ed-fan-v">Auto</span><span data-icon="updown" class="chev"></span></span>
+          <select class="native-select" id="ed-fan"><option value="auto">Auto</option><option value="quiet">Silent</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+        </label>
+      </div>
+      <button class="tint-btn big-btn" id="ed-save">Save Schedule</button>
+      <div id="ed-del-wrap"><button class="fill-btn big-btn danger" id="ed-del"><span class="row-label">Delete Schedule</span></button></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ================================================================== TAB BAR -->
+<nav id="tabbar-wrap">
+  <div id="ios-tabbar" class="glass">
+    <canvas id="gl-bar" aria-hidden="true"></canvas>
+    <div id="tab-light" aria-hidden="true"><i id="tab-glow"></i></div>
+    <div id="tab-row" role="tablist">
+      <button id="tab-btn-home" role="tab" class="tab" data-tab="home"><span data-icon="remote"></span><span class="tab-label">Remote</span></button>
+      <button id="tab-btn-energy" role="tab" class="tab" data-tab="energy"><span data-icon="chart"></span><span class="tab-label">Usage</span></button>
+      <button id="tab-btn-history" role="tab" class="tab" data-tab="history"><span data-icon="trend"></span><span class="tab-label">History</span></button>
+      <button id="tab-btn-schedule" role="tab" class="tab" data-tab="schedule"><span data-icon="calendar"></span><span class="tab-label">Schedule</span></button>
+      <button id="tab-btn-settings" role="tab" class="tab" data-tab="settings"><span data-icon="more"></span><span class="tab-label">More</span><span class="badge hidden" id="badge-status"></span></button>
+    </div>
+    <div id="tab-pill" aria-hidden="true"><div id="pill-body"><i id="pill-rest"></i><i id="pill-glass"></i><canvas id="gl-pill"></canvas></div></div>
+  </div>
+</nav>
+
+<div id="toast" data-glm data-glm-when="show" class="glass" role="status" aria-live="polite"><span class="dot"></span><span id="toast-text"></span></div>
+
+<div id="search-sheet" class="hidden" role="dialog" aria-label="Search">
+  <div class="ss-top">
+    <label class="ss-field"><span data-icon="search"></span><input id="ss-input" type="search" placeholder="Search controls and settings" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <button class="ss-cancel" id="ss-cancel" aria-label="Cancel"><span data-icon="close"></span></button>
+  </div>
+  <div class="ss-results stack-lg" id="ss-results"></div>
+</div>
+
+

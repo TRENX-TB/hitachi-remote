@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
+<style>html,body{margin:0;background:transparent}</style></head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const W = 1800, H = 820;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.setClearColor(0x000000, 0);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.6;
+
+const camera = new THREE.PerspectiveCamera(22, W / H, 0.1, 100);
+const VIEW = new URLSearchParams(location.search).get('view') || 'side';
+// seen from below, as a wall unit near the ceiling is (and as in the photos of the real one)
+if (VIEW === 'front') { camera.position.set(0, -2.5, 8.2); camera.lookAt(0, 0.4, 0.35); }
+else { camera.position.set(-4.7, -2.3, 5.8); camera.lookAt(0.15, 0.42, 0.35); }
+
+// key light (soft shadow on the wall), fill and rim
+const key = new THREE.DirectionalLight(0xffffff, 1.5);
+key.position.set(-1.2, 2.2, 7); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 16; key.shadow.blurSamples = 25;
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 3, bottom: -3, near: 0.5, far: 20 });
+key.shadow.bias = -0.0004;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35); fill.position.set(4, -1, 4); scene.add(fill);
+const top = new THREE.DirectionalLight(0xfff8ef, 1.5); top.position.set(-0.5, 9, 1.2); scene.add(top);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7883, 0.35));
+
+// wall: shadow only
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), new THREE.ShadowMaterial({ opacity: 0.2 }));
+wall.position.set(0, 0, -0.002); wall.receiveShadow = true; scene.add(wall);
+
+const WIDTH = 3.4;
+const white = new THREE.MeshPhysicalMaterial({ color: 0xf4f5f7, roughness: 0.26, clearcoat: 1.0, clearcoatRoughness: 0.07, sheen: 0.15, sheenColor: 0xffffff });   // high-gloss panel, like the real one
+const whiteMatte = new THREE.MeshPhysicalMaterial({ color: 0xe9ebee, roughness: 0.55, clearcoat: 0.15 });
+const dark = new THREE.MeshPhysicalMaterial({ color: 0x0b0d10, roughness: 0.6 });
+const glass = new THREE.MeshPhysicalMaterial({ color: 0x06080a, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, metalness: 0.1 });
+const groove = new THREE.MeshStandardMaterial({ color: 0x8c949e, roughness: 0.6 });
+const vaneMat = new THREE.MeshPhysicalMaterial({ color: 0x3a4048, roughness: 0.5 });
+
+// body: side profile (u = distance from wall, v = height) extruded across the width.
+// Modelled on a Hitachi wall unit: tall rounded top, a big curved flap forming the lower front, framed by end caps.
+const B = 0.05;   // the extrude bevel pushes every surface out by this much
+// Side profile, modelled on the real unit: a flat glossy front panel with a rounded top edge, then the lower
+// front sweeps round in a big curve (part of an ellipse, not a full semicircle) back towards the wall, so the
+// bottom tucks well in. The flap is a curved panel set into that curve.
+const EC = [0.30, 0.60], EA = 0.445, EB = 0.56;          // the lower curve: ellipse centre (z, y) and radii
+const ell = (t, d = 0) => [EC[0] + (EA - d) * Math.cos(t), EC[1] - (EB - d) * Math.sin(t)];   // t: 0 = front, π/2 = underneath
+const T0 = 0.10, T1 = 1.16;                              // the stretch of the curve the flap covers
+const DEPTH = 0.2;                                       // how deep the opening behind the flap goes
+function arc(s, t0, t1, d = 0, n = 28) { for (let i = 0; i <= n; i++) { const p = ell(t0 + (t1 - t0) * (i / n), d); s.lineTo(p[0], p[1]); } }
+function profile(full) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 1.2);
+  s.lineTo(0.50, 1.2);
+  s.bezierCurveTo(0.66, 1.2, 0.73, 1.13, 0.735, 1.0);    // rounded top-front edge
+  s.lineTo(0.745, 0.60);                                  // the flat front panel
+  if (full) arc(s, 0, Math.PI / 2);                      // end caps: the whole curve, framing the flap
+  else {                                                  // middle: the opening behind the flap
+    arc(s, 0, T0, 0, 4);
+    const i0 = ell(T0, DEPTH); s.lineTo(i0[0], i0[1]);
+    arc(s, T0, T1, DEPTH);
+    const o1 = ell(T1); s.lineTo(o1[0], o1[1]);
+    arc(s, T1, Math.PI / 2, 0, 10);
+  }
+  s.lineTo(0.12, 0.035);
+  s.quadraticCurveTo(0.03, 0.03, 0.0, 0.06);
+  s.lineTo(0, 1.2);
+  return s;
+}
+function extrude(shape, depth, x0, bevel = 0.05) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel + 0.02, bevelSize: bevel, bevelSegments: 10, curveSegments: 48 });
+  g.rotateY(-Math.PI / 2); g.translate(x0, 0, 0);
+  return g;
+}
+const CAP = 0.11;
+const body = new THREE.Mesh(extrude(profile(false), WIDTH - 2 * CAP, WIDTH / 2 - CAP), white); body.castShadow = true; body.receiveShadow = true; scene.add(body);
+for (const side of [-1, 1]) {
+  const cap = new THREE.Mesh(extrude(profile(true), CAP - 0.02, side < 0 ? -WIDTH / 2 + CAP - 0.02 : WIDTH / 2, 0.035), white);
+  cap.castShadow = true; cap.receiveShadow = true; scene.add(cap);
+}
+// the opening behind the flap is dark: a dark lining just in front of its curved back wall (the bevel moves that wall out by B)
+const OW = WIDTH - 2 * CAP - 0.02;
+{
+  const s = new THREE.Shape(); const p0 = ell(T0 - 0.02, DEPTH - B - 0.006); s.moveTo(p0[0], p0[1]);
+  arc(s, T0 - 0.02, T1 + 0.02, DEPTH - B - 0.006); arc(s, T1 + 0.02, T0 - 0.02, DEPTH - B - 0.016);
+  const g = new THREE.ExtrudeGeometry(s, { depth: OW, bevelEnabled: false, curveSegments: 24 }); g.rotateY(-Math.PI / 2); g.translate(OW / 2, 0, 0);
+  scene.add(new THREE.Mesh(g, dark));
+}
+const vanes = [];
+
+// power light on the right end cap, level with the top of the flap
+const led = new THREE.Mesh(new THREE.CircleGeometry(0.016, 24), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.4 }));
+const LEDP = [WIDTH / 2 - CAP * 0.55, 0.50, ell(Math.asin(0.10 / EB))[0] + 0.035 + 0.012];
+led.position.set(...LEDP); scene.add(led);
+
+// the flap: a curved panel following the lower curve, on arms that pivot inside the unit.
+// Closed it sits flush in the curve; opening tips its top edge forward and down until it hangs below the unit.
+const TP = T0 + 0.62 * (T1 - T0), PV = ell(TP, 0.05);    // pivot: inside the curve, a little below the flap's middle
+const PZ = PV[0], PY = PV[1];
+const pivot = new THREE.Group();
+pivot.position.set(0, PY, PZ); scene.add(pivot);
+const FW = OW - 0.02, T = 0.022;
+const fs = new THREE.Shape();     // the flap's cross-section, in (z, y) relative to the pivot
+{ const q = (t, d) => { const p = ell(t, d); return [p[0] - PZ, p[1] - PY]; }, a0 = T0 + 0.012, a1 = T1 - 0.012, n = 28;
+  let p = q(a0, -B * 0.4); fs.moveTo(p[0], p[1]);
+  for (let i = 1; i <= n; i++) { p = q(a0 + (a1 - a0) * (i / n), -B * 0.4); fs.lineTo(p[0], p[1]); }
+  for (let i = n; i >= 0; i--) { p = q(a0 + (a1 - a0) * (i / n), -B * 0.4 + T); fs.lineTo(p[0], p[1]); } }
+const flapGeo = new THREE.ExtrudeGeometry(fs, { depth: FW, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 3, curveSegments: 32 });
+flapGeo.rotateY(-Math.PI / 2); flapGeo.translate(FW / 2, 0, 0);
+const flap = new THREE.Mesh(flapGeo, white); flap.castShadow = false; flap.receiveShadow = true;   // no moving shadow on the wall: every frame shares the same shadow
+pivot.add(flap);
+// two dark arms, as on the real unit, seen in the opening when the flap is out
+for (const x of [-WIDTH * 0.2, WIDTH * 0.2]) {
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.15), dark); arm.position.set(x, 0.0, -0.035); pivot.add(arm); vanes.push(arm);
+}
+// markers: the flap's top edge (its front edge once open: where the air leaves) and the pivot line
+const TOP = (() => { const p = ell(T0 + 0.012, -B * 0.4); return [p[0] - PZ, p[1] - PY]; })(), HH = 0;
+const tipL = new THREE.Object3D(); tipL.position.set(-FW / 2 + 0.05, TOP[1], TOP[0]); pivot.add(tipL);
+const tipR = new THREE.Object3D(); tipR.position.set(FW / 2 - 0.05, TOP[1], TOP[0]); pivot.add(tipR);
+
+const proj = (o) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+const projP = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+
+window.renderFrame = (deg) => {
+  pivot.rotation.x = THREE.MathUtils.degToRad((deg + 11) * 0.98);   // 2.9° a frame: 0 closed, 21 open for cooling (~62°: the flap level), 30 angled down for heating (~88°), 31 fully down (~91°)
+  const shut = deg < -5; vanes.forEach((x) => { x.visible = !shut; });
+  renderer.render(scene, camera);
+  return {
+    png: renderer.domElement.toDataURL('image/png'),
+    tip: [proj(tipL), proj(tipR)],
+    hinge: [projP(-FW / 2 + 0.05, PY, PZ), projP(FW / 2 - 0.05, PY, PZ)],
+    display: [[0, 0], [0, 0], [0, 0], [0, 0]],
+    led: projP(...LEDP),
+  };
+};
+window.ready = true;
+</script>
+</body></html>

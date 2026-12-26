@@ -1,0 +1,50 @@
+# Changelog
+
+## 1.5.0
+
+The first public version. The page looks and works as before.
+
+**Safer**
+- A saved Home Assistant token or MQTT password is never used with a new address: it has to be typed again. Before, anyone who
+  could reach the app could have it sent to a machine of their own.
+- Other websites can't send commands through your browser, or reach the app by pointing their own name at it. The app answers to
+  IP addresses, home names and whatever is in `ALLOWED_HOSTS`.
+- An optional password for the whole app: `APP_PASSWORD`.
+- An error code from a unit, and the currency symbol, could carry code into the page. They no longer can, and a Content Security
+  Policy lets only the page's own scripts run.
+- One malformed settings request could stop the app from working for good. Settings are checked before they are saved.
+- Limits on requests and wrong passwords; network scans only on home networks, and without sending the ESPHome login to every
+  machine; no internal errors in answers; email addresses shortened in the log; the database can't be read by other users; names
+  can't become formulas in exported spreadsheets.
+- `ws` updated for a high-severity vulnerability (GHSA-37g9-w4hg-h9qr), and every other dependency to its latest version.
+
+**The container**
+- Runs as `99:100` instead of starting as root, on Node 26. It builds faster, without compilers, and npm isn't in the image.
+- Compose keeps the data in a volume, takes its settings from `.env` and locks the container down.
+
+**Updating from an earlier version**
+- Your data, settings and commands work as before.
+- **Opened by a domain name?** Add it to `ALLOWED_HOSTS`.
+- **`PUID` or `PGID` other than 99 and 100?** They now only work when the container is started as root: see "Your data" in the
+  README.
+- **Used the old `docker-compose.yml`?** It kept the data in `/mnt/user/appdata/hitachi-remote`: put
+  `CONFIG_PATH=/mnt/user/appdata/hitachi-remote` in `.env`, or the app starts with an empty volume.
+
+## 1.4
+
+- A new design on every screen, with a rewritten glass effect and springs. Themes, accent colours and every setting stay.
+- The chosen tab is easier to read in the Colourful theme. The power button in the header is green while a unit is on.
+- The Low glass quality draws every frame.
+
+## 1.3
+
+- The glass takes far fewer pictures of the page, and today's use is read without adding up the whole history.
+- Fixed: airCloud accounts that didn't answer at start-up stayed offline; a new unit could take over the settings of a removed one;
+  timers due at the same moment; charts that showed the wrong period on a slow connection.
+
+## 1.2
+
+- Real refraction in the glass, on phones too, and the air from the unit is drawn by the graphics chip.
+- airCloud: follows each model's rules for each mode, so Dry and Fan mode work on more units. Commands sent close together no longer
+  undo each other.
+- The page is a quarter of its size to download, and opens with what it showed last time.

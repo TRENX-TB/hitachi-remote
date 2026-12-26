@@ -1,0 +1,11 @@
+# Only what the Dockerfile copies is sent to Docker: everything is left out, then the few things it needs are let in.
+*
+!package.json
+!package-lock.json
+!LICENSE
+!THIRD_PARTY.md
+!server
+!public
+!docker/entrypoint.sh
+**/.DS_Store
+**/*.log
