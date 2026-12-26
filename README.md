@@ -15,9 +15,13 @@ Assistant) · Open-Meteo weather · Docker, Docker Compose and Unraid
   <img src="docs/history.webp" width="24%" alt="Room temperature history">
   <img src="docs/more.webp" width="24%" alt="Settings">
 </p>
+<p>
+  <img src="docs/ipad.webp" width="49%" alt="The iPad layout in the light theme: tabs along the top and cards in two columns">
+  <img src="docs/desktop.webp" width="49%" alt="The desktop layout in the colourful dark theme, with the glass bar over the page">
+</p>
 
 > An independent hobby project. It isn't made, approved or supported by Hitachi, and "Hitachi", "airCloud" and the other names here belong to
-> their owners. The airCloud connection uses an interface Hitachi doesn't publish, so it can stop working at any time.
+> their owners. It isn't connected with Apple either: the Liquid Glass look is recreated here in CSS and JavaScript. The airCloud connection uses an interface Hitachi doesn't publish, so it can stop working at any time.
 
 ## What it does
 
@@ -29,8 +33,10 @@ Assistant) · Open-Meteo weather · Docker, Docker Compose and Unraid
 - **History:** room temperature, humidity and outdoor temperature, kept for years in a small file. Both export as CSV.
 - **Room sensors:** use a **Tuya / Smart Life**, Zigbee or any other temperature and humidity sensor that is in Home Assistant.
 - **Weather** for your town, from Open-Meteo.
-- **Themes:** light, dark, and a colourful one that follows what the unit is doing. Add it to a phone's home screen and it opens
-  like an app.
+- **Liquid Glass theme:** see-through bars, buttons and menus in the style of iOS 27, in light, dark, and a colourful theme that
+  follows what the unit is doing.
+- **Made for iPhone, iPad and desktop:** a floating tab bar at the bottom on a phone; tabs along the top and cards side by side
+  on an iPad or computer. Add it to your home screen and it opens like an app.
 - **A demo** with two pretend units and a year of history, so you can try it without an air conditioner.
 
 It connects through any one of these:
