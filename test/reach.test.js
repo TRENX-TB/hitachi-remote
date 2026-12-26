@@ -52,7 +52,7 @@ test('in the app: connecting until Home Assistant answers, then what it says', a
   assert.deepEqual(await now(), ['connecting', 'connecting']);
   ready = true;
   await app.put('/api/settings', { pollSeconds: 5 });   // connects again
-  for (let i = 0; i < 40 && (await now())[0] !== 'online'; i++) await wait(100);
+  for (let i = 0; i < 40 && (await now()).includes('connecting'); i++) await wait(100);   // they are read one after the other
   assert.deepEqual(await now(), ['online', 'offline']);
   await app.post('/api/units', { name: 'C' });          // nothing chosen for it
   assert.equal((await now())[2], 'offline');
