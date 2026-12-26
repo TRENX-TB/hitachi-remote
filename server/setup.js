@@ -5,7 +5,8 @@ const { db, kvGet, kvSet, wipe } = require('./db');
 const settings = require('./settings');
 const units = require('./units');
 
-const LINK = { aircloud: 'aircloudId', esphome: 'ip', homeassistant: 'climate', mqtt: 'mqttBase' };   // what ties a unit to its provider
+const { LINK } = settings;
+const scheduler = require('./scheduler');
 const PAGE = '/setup';
 
 const needed = () => !kvGet('setup.done', false);
@@ -32,7 +33,9 @@ function redirect(req, res, next) {
   res.set('Cache-Control', 'no-store').redirect(302, needed() ? PAGE : '/');
 }
 
-/* { demo: true, timezone? }  or  { demo: false, timezone?, units: [{ slot?, name, provider, link }], aircloud, ha, mqtt, esphome } */
+/* { demo: true, timezone? }
+   or { demo: false, units: [{ slot?, key?, name, provider, link, roomTemp?, roomHumidity? }], aircloud, ha, mqtt, esphome,
+        timezone?, rates?, weather?, schedules?: [{ unit: a unit's key, or 'all', time, days, action }] } */
 async function complete(body) {
   if (!needed()) throw Object.assign(new Error('The app is already set up. Change it under More'), { status: 409 });
   if (body.cancel === true) {   // started again by mistake: everything is still as it was
@@ -49,6 +52,7 @@ async function complete(body) {
   return { ok: true };
 }
 
+const RATES = ['currency', 'tariff', 'flatRate', 'peakRate', 'offPeakRate', 'offPeakStart', 'offPeakEnd'];
 /* all of it or nothing: a mistake halfway leaves the database as it was */
 const saveUnits = db.transaction((body, zone) => {
   const list = body.units;
@@ -62,16 +66,23 @@ const saveUnits = db.transaction((body, zone) => {
   const before = units.slots(), kept = list.map((u) => u.slot).filter((s) => before.includes(s));
   if (new Set(kept).size !== kept.length) throw new Error('An air conditioner is in the list twice');
   before.filter((s) => !kept.includes(s)).forEach(units.erase);
-  const links = {};
+  const links = {}, slotOf = new Map([['all', 'all']]);
   for (const u of list) {
     const slot = kept.includes(u.slot) ? u.slot : units.create(u.name);
     units.setName(slot, u.name);
     links[slot] = { backend: u.provider, [LINK[u.provider]]: String(u.link || '').trim() };
+    for (const k of ['roomTemp', 'roomHumidity']) if (typeof u[k] === 'string') links[slot][k] = u[k];
+    if (u.key) slotOf.set(String(u.key), slot);
   }
-  const { aircloud, ha, mqtt, esphome } = body, patch = { demo: false, backend: list[0].provider, units: links, ...zone };
-  for (const [k, v] of Object.entries({ aircloud, ha, mqtt, esphome })) if (v) patch[k] = v;
+  const { aircloud, ha, mqtt, esphome, weather } = body, patch = { demo: false, backend: list[0].provider, units: links, ...zone };
+  for (const [k, v] of Object.entries({ aircloud, ha, mqtt, esphome, weather })) if (v) patch[k] = v;
+  if (body.rates && typeof body.rates === 'object') for (const k of RATES) if (body.rates[k] !== undefined) patch[k] = body.rates[k];
   const s = settings.update(patch);
   for (const p of new Set(list.map((u) => u.provider))) { const wrong = settings.missing(p, s); if (wrong) throw new Error(wrong); }
+  if (body.schedules !== undefined) {
+    if (!Array.isArray(body.schedules) || body.schedules.length > 50) throw new Error('Those schedules can’t be read');
+    scheduler.add(body.schedules.map((x) => ({ ...x, unit: slotOf.get(String((x || {}).unit)) })), true);
+  }
 });
 
 /* 'setup': show the setup page again, with everything kept. 'everything': as if newly installed. */

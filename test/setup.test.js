@@ -106,3 +106,21 @@ test('Unraid’s "Web UI Port" works on a network of its own', async (t) => {
   const app = await start({ TCP_PORT_24726: String(extra) }); t.after(() => app.stop());
   assert.ok(await answers(app.port)); assert.ok(await answers(extra));
 });
+
+test('the optional steps are saved with the rest, or nothing is', async (t) => {
+  const app = await start({}, { setup: false }); t.after(() => app.stop());
+  const full = { ...MIX, timezone: 'Europe/Lisbon', rates: { currency: '€', tariff: 'tou', flatRate: 0.3, peakRate: 0.4, offPeakRate: 0.1, offPeakStart: '23:00', offPeakEnd: '06:30', evil: 1 }, weather: { lat: 38.72, lon: -9.14, place: 'Lisbon' },
+    units: [{ ...MIX.units[0], key: 'k1', roomTemp: 'sensor.study', roomHumidity: '' }, { ...MIX.units[1], key: 'k2' }],
+    schedules: [{ unit: 'k2', time: '07:00', days: [1, 2], action: { power: true, mode: 'heat', target: 21 } }, { unit: 'all', time: '22:30', days: [0], action: { power: false } }] };
+  const wrong = [{ rates: { flatRate: -1 } }, { rates: { currency: '<b>' } }, { weather: { lat: 500, lon: 0 } }, { weather: 'x' }, { timezone: 'Mars/Base' }, { schedules: 'x' }, { schedules: [null] }, { schedules: Array(51).fill(full.schedules[0]) },
+    { schedules: [{ ...full.schedules[0], unit: 'k9' }] }, { schedules: [{ ...full.schedules[0], unit: 'unit1' }] }, { schedules: [{ ...full.schedules[0], time: '25:00' }] }, { units: [{ ...full.units[0], roomTemp: 'light.x; DROP' }] }];
+  for (const w of wrong) assert.equal((await app.post('/api/setup', { ...full, ...w })).status, 400, JSON.stringify(w));
+  assert.deepEqual((await app.get('/api/units')).json.map((u) => u.name), ['Living Room AC', 'Master Bedroom AC']);
+  assert.equal((await app.get('/api/schedules')).json.length, 0);
+
+  assert.equal((await app.post('/api/setup', full)).status, 200);
+  const s = (await app.get('/api/settings')).json;
+  assert.deepEqual([s.currency, s.tariff, s.peakRate, s.offPeakStart, s.weather.place, s.weather.lat, s.timezone, s.units.unit1.roomTemp], ['€', 'tou', 0.4, '23:00', 'Lisbon', 38.72, 'Europe/Lisbon', 'sensor.study']);
+  assert.equal(s.evil, undefined);
+  assert.deepEqual((await app.get('/api/schedules')).json.map((x) => [x.unit, x.time]), [['unit2', '07:00'], ['all', '22:30']]);
+});

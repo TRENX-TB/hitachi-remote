@@ -165,7 +165,12 @@ app.get('/api/data', wrap(() => {
 }));
 
 /* ---------- first-boot setup ---------- */
-app.post('/api/setup', wrap(async (req) => { const out = await setup.complete(req.body || {}); follow(); return out; }));
+app.post('/api/setup', wrap(async (req) => {
+  const out = await setup.complete(req.body || {});
+  follow();
+  weather.refresh().catch(() => {}); sensors.refresh().catch(() => {});   // the first readings, without waiting for them
+  return out;
+}));
 app.post('/api/reset', wrap(async (req) => { const out = await setup.reset(req.body || {}); follow(); await weather.refresh(); return out; }));
 /* after a change of time zone or units: the schedules are planned again */
 function follow() { zone.apply(); scheduler.rebuild(); units.bus.emit('event', 'timers', scheduler.timers()); }

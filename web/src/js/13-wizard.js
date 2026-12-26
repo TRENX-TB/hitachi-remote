@@ -5,8 +5,14 @@
      data-flip="demo"            a row with a switch: true or false
      data-add="units"            adds blank.units() to that list                    data-remove="units.1"   takes one out
      data-do="find:aircloud"     calls the step's actions.find('aircloud', button)
+     data-seg="rates.tariff"     the kit's segmented control: the chosen button's data-v
+     data-enter                  on a button beside a field: what Enter in that field presses
      data-file="restore"         a file input: calls the step's actions.restore(file)
-   A step: { title, text, body(data), next, check(data), actions, drawn(root, data) }. drawn is for parts that draw themselves. check returns null, or { at: 'units.0.name', say: 'why not' }. */
+   A step: { id, title, text, body(data), next, check(data), actions }, and if it needs them:
+     check(data)    null, or { at: 'units.0.name', say: 'why not' }
+     leave(data)    awaited before going on, e.g. to sign in; wait is the button's text meanwhile. An error it throws is shown, and the step stays
+     drawn(root, data)   for parts that draw themselves
+     skip           { to: a step's id, label }: a second button that jumps there */
 function createWizard({ screen, title, data, blank = {}, steps, finish }) {
   const root = $i(`screen-${screen}`), back = $i('nav-back-btn');
   let at = 0, busy = false;
@@ -21,9 +27,10 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
       <h2 class="large-title" tabindex="-1">${esc(s.title)}</h2>
       <p class="wiz-text">${s.text}</p>
       <div class="stack-lg wiz-body">${s.body(data)}</div>
-      <div class="wiz-foot"><button class="tint-btn big-btn" data-next>${esc(s.next || (last ? 'Finish' : 'Continue'))}</button></div>`;
+      <div class="wiz-foot"><button class="tint-btn big-btn" data-next>${esc(busy ? s.wait || 'One moment…' : s.next || (last ? 'Finish' : 'Continue'))}</button>${s.skip ? `<button class="wiz-skip" data-skip>${esc(s.skip.label)}</button>` : ''}</div>`;
     hydrateIcons(root);
     root.querySelectorAll('select').forEach(mirror);
+    root.querySelectorAll('[data-seg]').forEach((el) => initSeg(el, get(el.dataset.seg), (v) => { set(el.dataset.seg, v); if ('redraw' in el.dataset) setTimeout(draw, canAnimate() ? 300 : 0); }));
     back.classList.toggle('hidden', at === 0);
     root.querySelector('[data-next]').disabled = busy;
     if (s.drawn) s.drawn(root, data);
@@ -47,9 +54,19 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
     if (busy) return;
     const all = steps(data), wrong = all[at].check && all[at].check(data);
     if (wrong) { complain(wrong); return; }
-    if (at < all.length - 1) { history.pushState({ wizard: at + 1 }, ''); go(at + 1); return; }
-    busy = true; draw();
-    try { await finish(data); } catch (e) { busy = false; draw(); fail(e); }
+    const last = at === all.length - 1, work = last ? finish : all[at].leave;
+    if (work) {
+      busy = true; draw();
+      try { await work(data); } catch (e) { busy = false; draw(); if (e.at) complain(e); else fail(e); return; }
+      if (last) return;   // finish leaves the page
+      busy = false;
+    }
+    onward(at + 1);
+  }
+  const onward = (n) => { history.pushState({ wizard: n }, ''); go(n); };
+  function skip() {
+    const all = steps(data), wrong = all[at].check && all[at].check(data);
+    if (wrong) complain(wrong); else onward(all.findIndex((s) => s.id === all[at].skip.to));
   }
 
   root.addEventListener('input', (e) => {
@@ -67,12 +84,19 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
     try { await steps(data)[at].actions[e.target.dataset.file](e.target.files[0]); } catch (err) { fail(err); }
     draw();
   });
-  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); next(); } });
+  root.addEventListener('wizarddraw', draw);   // a part that draws itself asks for the step to be drawn again
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault();
+    const own = e.target.parentElement.querySelector('[data-enter]');   // a field with a button of its own, like a search
+    if (own) own.click(); else next();
+  });
   root.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-next], [data-flip], [data-add], [data-remove], [data-do]');
-    if (!b || b.disabled) return;
+    const b = e.target.closest('[data-next], [data-skip], [data-flip], [data-add], [data-remove], [data-do]');
+    if (!b || b.disabled || busy) return;
     LG.haptic();
     if ('next' in b.dataset) next();
+    else if ('skip' in b.dataset) skip();
     else if (b.dataset.flip) { set(b.dataset.flip, !get(b.dataset.flip)); setSwitch(b.querySelector('.switch'), get(b.dataset.flip)); setTimeout(draw, canAnimate() ? 260 : 0); }
     else if (b.dataset.add) {
       const list = b.dataset.add, n = get(list).push(blank[list](data)) - 1;

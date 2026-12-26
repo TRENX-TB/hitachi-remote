@@ -98,7 +98,7 @@ function renderMain() {
   setSwitch(R(card, 'sw'), on);
   setText(R(card, 'name'), u.name);
   const idle = u.compressor === 'idle' && u.mode !== 'fan' ? ' · idle' : '';
-  setNum(R(card, 'cap'), !u.online ? 'Offline'
+  setNum(R(card, 'cap'), !u.online ? awayText(u)
     : u.leaveHome && on ? 'Leave Home · 10° guard'
     : on ? `${m.verb}${idle} · Fan ${FAN[u.fan] || ''}${u.swing && u.swing !== 'off' ? ' · Swing' : ''}`
     : fw.status === 'running' ? 'FrostWash running' : 'Off');
@@ -156,9 +156,11 @@ function renderUnit(slot) {
   if (LG.screen === 'unit' && unitScreenSlot === slot) { renderStatus(slot); renderUnitScreen(); }
 }
 
+const awayText = (u) => (u.connecting ? 'Connecting…' : 'Offline');   // still trying, or given up on (server/reach.js)
+
 /* the unit picker in the header: one button, a native menu of every unit */
 function unitSub(u) {
-  if (!u.online) return 'Offline';
+  if (!u.online) return awayText(u);
   const m = MODE[u.mode] || MODE.cool;
   return `${u.power ? `${m.verb} · ${tTarget(u.target)}°` : 'Off'}${u.indoorTemp != null ? ` · Room ${t1(u.indoorTemp)}` : ''}`;
 }
@@ -167,6 +169,9 @@ function renderUnitPicker() {
   const opts = SLOTS.map((s) => `<option value="${s}">${esc(nm(s))}</option>`).join('');
   if (sel.dataset.k !== opts) { sel.innerHTML = opts; sel.dataset.k = opts; }
   if (sel.value !== S.sel) sel.value = S.sel;
+  // the dot is about the unit beside it: green, orange while it is being connected to (or the server is), red when it can't be reached
+  const u = S.units[S.sel], state = S.conn.state === 'connecting' || !u || u.connecting ? 'off' : u.online ? '' : 'red';
+  setClass($i('status-dot'), `dot ${state}`.trim());
   setText($i('status-text'), S.units[S.sel] ? nm(S.sel) : 'Connecting…');
   $i('hdr-alloff').classList.toggle('is-on', SLOTS.some((s) => S.units[s] && S.units[s].power));
 }
@@ -202,21 +207,21 @@ function renderStatus(slot) {
   stRow(col, 'frost', !f.frostWash ? 'Not available' : fw.status === 'running' ? 'Running' : fw.lastRun ? ago(fw.lastRun) : 'Idle', fw.status === 'running' ? 'ok' : '', fw.status === 'running' && fw.endsAt ? `${countdown(fw.endsAt - Date.now())} left` : null);
   col.querySelector('[data-frostwash]').classList.toggle('hidden', !f.frostWash || fw.status === 'running');
   col.querySelector('[data-resetfilter]').classList.toggle('hidden', !(u.backend === 'mock' && fl.hours > 0));
-  stRow(col, 'online', u.online ? '<span class="dot"></span>Online' : '<span class="dot red"></span>Offline', u.online ? '' : 'bad', BACKEND[u.backend] ? `via ${BACKEND[u.backend]}` : null);
+  stRow(col, 'online', u.online ? '<span class="dot"></span>Online' : `<span class="dot ${u.connecting ? 'off' : 'red'}"></span>${awayText(u)}`, u.online || u.connecting ? '' : 'bad', BACKEND[u.backend] ? `via ${BACKEND[u.backend]}` : null);
   stRow(col, 'rssi', rssiText(u.rssi), u.rssi != null && u.rssi < -75 ? 'small warn' : 'small');
   stRow(col, 'error', u.errorCode ? String(u.errorCode) : 'None', u.errorCode ? 'bad' : 'ok');
   stRow(col, 'seen', ago(u.lastSeen));
   setText(R(col, 'pfoot'), u.device && (u.device.model || u.device.id) ? `${u.device.model || ''}${u.device.model && u.device.id ? ' · ' : ''}${u.device.id || ''}` : '');
   // diagnostic alerts
   const alerts = [];
-  if (!u.online) alerts.push(['warn', '#ff453a', 'Unit offline', 'No data from the unit — check its Wi-Fi or bridge']);
+  if (!u.online && !u.connecting) alerts.push(['warn', '#ff453a', 'Unit offline', 'No data from the unit — check its Wi-Fi or bridge']);
   if (u.errorCode) alerts.push(['warn', '#ff453a', `Error ${u.errorCode}`, 'Reported by the unit']);
   if (fl.due) alerts.push(['filter', '#ff9f0a', 'Clean the filter', fl.hours != null ? `${fl.hours} h of use since the last clean` : 'The unit is asking for a filter clean']);
   if (u.rssi != null && u.rssi < -78) alerts.push(['wifi', '#ff9f0a', 'Weak Wi-Fi signal', `${u.rssi} dBm`]);
   R(col, 'alerts').classList.toggle('hidden', !alerts.length);
   setHTML(R(col, 'alertlist'), alerts.map(([ic, c, l, s]) => `<div class="row static"><span class="row-lead"><span class="tile" style="--t:${c}">${svg(ic)}</span><span class="row-text"><span class="row-label">${esc(l)}</span><span class="row-sub">${esc(s)}</span></span></span></div>`).join(''));
 }
-const needsCare = (u) => !!(u && (!u.online || u.errorCode || (u.filter && u.filter.due)));
+const needsCare = (u) => !!(u && ((!u.online && !u.connecting) || u.errorCode || (u.filter && u.filter.due)));
 
 function updateBadge() {
   const bad = SLOTS.some((s) => needsCare(S.units[s]));

@@ -24,6 +24,7 @@ function outdoorAt(ts) {
 class MockAdapter extends Adapter {
   constructor(settings, log, slots) {
     super('mock', settings, log, slots);
+    this.reports = true;
     const saved = kvGet('mock.state', null);
     const now = Date.now();
     const base = (o) => ({

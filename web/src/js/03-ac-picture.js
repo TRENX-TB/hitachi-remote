@@ -131,7 +131,7 @@ const AirViz = (() => {
     if (slot !== v.slot) { v.slot = slot; v.f = target(); v.fv = 0; v.level = 0; v.sdx = null; drawUnit(); }
     v.open = on;
     stage.classList.toggle('on', on);
-    stage.classList.toggle('offline', !u.online);
+    stage.classList.toggle('offline', !u.online && !u.connecting);
     $i('ac-eco').classList.toggle('show', on && !!u.eco);
     $i('ac-pow').classList.toggle('show', on && !!u.powerful);
     const k = kindOf(u);

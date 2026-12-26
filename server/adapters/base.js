@@ -46,6 +46,7 @@ class Adapter extends EventEmitter {
     for (const s of slots) this.settings.units[s] = this.settings.units[s] || {};
     this.log = log;
     this.slots = slots;
+    this.reports = false;   // true: the service itself says whether a unit is on (reach.js)
     this.state = Object.fromEntries(slots.map((s) => [s, blankState()]));
     this.status = { state: 'connecting', message: 'Starting…' };
     this.stopped = false;

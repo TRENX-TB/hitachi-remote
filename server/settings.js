@@ -40,6 +40,7 @@ function merge(a, b) {
   return out;
 }
 
+const LINK = { aircloud: 'aircloudId', esphome: 'ip', homeassistant: 'climate', mqtt: 'mqttBase' };   // what ties a unit to its provider
 const PROVIDERS = ['aircloud', 'esphome', 'homeassistant', 'mqtt'];
 
 /* connection: the provider that is set up ('' = none yet). demo: the app's own switch. backend: what is in use, so 'mock' in the demo.
@@ -229,4 +230,4 @@ function rateAt(ts, s = get()) {
   return Number(isOffPeak(ts, s) ? s.offPeakRate : s.peakRate) || 0;
 }
 
-module.exports = { get, connections, missing, configured, update, clean, guardSecrets, forgetUnit, publicView, rateAt, isOffPeak, fillAccounts };
+module.exports = { LINK, get, connections, missing, configured, update, clean, guardSecrets, forgetUnit, publicView, rateAt, isOffPeak, fillAccounts };

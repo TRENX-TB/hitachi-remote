@@ -21,3 +21,7 @@ html.in-setup body { padding-bottom: 0; }
 html.colourful .wiz-text { color: #fff; opacity: .9; }
 html.colourful .wiz-steps i { background: rgba(255,255,255,.3); }
 html.colourful .wiz-steps i.on { background: #fff; }
+.wiz-skip { display: block; width: 100%; height: 40px; margin-top: 6px; font-weight: 500; color: rgb(var(--accent)); }
+.wiz-skip:active { opacity: .5; }
+html.colourful .wiz-skip { color: #fff; }
+.wiz-foot:has(.wiz-skip) { padding-bottom: max(8px, env(safe-area-inset-bottom)); }

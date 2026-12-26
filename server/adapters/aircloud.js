@@ -160,6 +160,7 @@ class Session {
 class AirCloudAdapter extends Adapter {
   constructor(settings, log, slots) {
     super('aircloud', settings, log, slots);
+    this.reports = true;
     this.sessions = accountsOf(settings).map((a) => new Session(a, log));
     this.devices = new Map();        // "account:deviceId" -> { device, familyId, session }
     this.slotDevice = {};

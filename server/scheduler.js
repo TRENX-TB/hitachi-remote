@@ -114,12 +114,13 @@ function update(id, body) {
   rebuild();
   return shape(q.get.get(id));
 }
-/* several at once, from a backup: the ones that make no sense or are here already are left out. Returns how many were added. */
-function add(bodies) {
+/* several at once, from a backup or the setup: the ones that are here already are left out, and so are those that make no sense, unless
+   strict: then the first one stops it. Returns how many were added. */
+function add(bodies, strict) {
   const key = (r) => [r.unit, r.time, r.days, r.action].join('|'), have = new Set(q.all.all().map(key));
   let n = 0;
   for (const b of bodies) {
-    let c; try { c = clean(b); } catch (e) { continue; }
+    let c; try { c = clean(b); } catch (e) { if (strict) throw e; continue; }
     if (have.has(key(c)) || have.size >= MAX) continue;
     have.add(key(c)); q.ins.run({ ...c, created: Date.now() }); n++;
   }

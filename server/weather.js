@@ -85,7 +85,7 @@ async function search(q) {
   const r = await fetch(`${GEO}/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json`, { signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`The place search answered ${r.status}`);
   const j = await r.json();
-  return (j.results || []).map((p) => ({ name: p.name, region: [p.admin1, p.country].filter(Boolean).join(', '), lat: p.latitude, lon: p.longitude }));
+  return (j.results || []).map((p) => ({ name: p.name, region: [p.admin1, p.country].filter(Boolean).join(', '), lat: p.latitude, lon: p.longitude, timezone: p.timezone || null }));
 }
 
 module.exports = { start, refresh, apply, status, search };

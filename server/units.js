@@ -10,6 +10,7 @@ const weather = require('./weather');
 const sensors = require('./sensors');
 const { createAdapter } = require('./adapters');
 const { MODES, FANS, SWINGS } = require('./adapters/base');
+const { Reach } = require('./reach');
 const log = require('./log')('units');
 
 const bus = new EventEmitter();
@@ -27,7 +28,17 @@ const adapterOf = (slot) => adapters.find((a) => a.slots.includes(slot));
 const live = {};            // slot -> adapter state
 const lastSeen = {};        // slot -> ms
 const powerSource = {};     // slot -> meter | measured | estimated
-let sampleTimer = null;
+const reach = new Reach();
+const told = {};            // slot -> what the open pages were last told: online, connecting or offline
+function reachOf(slot) {
+  const a = adapterOf(slot);
+  if (!a || a.name === 'none') return 'offline';
+  const s = settings.get(), ready = a.name === 'mock' || (!settings.missing(a.name, s) && (a.name === 'aircloud' || !!(s.units[slot] || {})[settings.LINK[a.name]]));
+  return reach.of(slot, { up: a.status.state === 'connected', state: live[slot], reports: a.reports, ready });
+}
+/* time passes without anything arriving, too: tell the pages when a unit has gone from connecting to offline */
+function watch() { for (const slot of slots()) if (told[slot] !== reachOf(slot)) bus.emit('event', 'unit', view(slot)); }
+let sampleTimer = null, watchTimer = null;
 
 function meta(slot) {
   const r = getUnit.get(slot);
@@ -43,10 +54,12 @@ function view(slot) {
   const st = sensors.apply(slot, weather.apply(live[slot] || {}));   // room sensor and outdoor weather, when chosen
   const m = meta(slot);
   const today = todayFor(slot);
+  const at = told[slot] = reachOf(slot);
   const watts = st.powerW != null ? st.powerW : energy.estimateWatts(st);
   return {
     slot, name: m.name, tempStep: m.tempStep, facing: m.facing, swingSpeed: m.swingSpeed,
     ...st,
+    online: at === 'online', connecting: at === 'connecting',
     powerW: watts,
     powerMeasured: st.powerW != null,
     powerSource: powerSource[slot] || (st.energyTotalKwh != null ? 'meter' : st.powerW != null ? 'measured' : 'estimated'),
@@ -72,6 +85,7 @@ async function connect() {
   for (const a of old) { a.removeAllListeners(); try { await a.stop(); } catch (e) { log.warn(e.message); } }
   const s = settings.get();
   adapters = settings.connections(s, slots()).map((c) => createAdapter({ ...s, backend: c.backend }, c.slots));
+  reach.restart();
   log.info(`backend: ${adapters.map((a) => a.name).join(' + ')}`);
   for (const adapter of adapters) {
     adapter.on('state', (slot, st) => {
@@ -79,7 +93,7 @@ async function connect() {
       lastSeen[slot] = Date.now();
       bus.emit('event', 'unit', view(slot));
     });
-    adapter.on('status', () => bus.emit('event', 'connection', connection()));
+    adapter.on('status', () => { bus.emit('event', 'connection', connection()); watch(); });
     // a unit that moves to another connection starts afresh: what the old one said (the demo, say) isn't about this one
     for (const slot of adapter.slots) if (before[slot] && before[slot] !== adapter.name) { delete live[slot]; delete lastSeen[slot]; delete powerSource[slot]; bus.emit('event', 'unit', view(slot)); }
   }
@@ -114,8 +128,9 @@ function startSampling() {
     // the demo only logs next to its own made-up history, never into real readings
     const demo = settings.get().demo, logEnergy = !demo || energy.isDemo(), logClimate = !demo || climate.isDemo();
     for (const slot of slots()) {
-      const st = live[slot];
+      let st = live[slot];
       if (!st || (adapterOf(slot) || { name: 'none' }).name === 'none') continue;
+      if (reachOf(slot) === 'offline') st = { ...st, online: false, powerW: null };   // what it last said may be long out of date
       const measured = st.powerW != null;
       if (logEnergy) powerSource[slot] = energy.sample(slot, { energyTotalKwh: st.energyTotalKwh, watts: measured ? st.powerW : energy.estimateWatts(st), measured });
       const merged = sensors.apply(slot, weather.apply(st));
@@ -124,6 +139,7 @@ function startSampling() {
   };
   tick();
   sampleTimer = setInterval(tick, 60e3);
+  clearInterval(watchTimer); watchTimer = setInterval(watch, 5000);
 }
 
 /* Validate and apply a command. source: user | schedule | timer */
@@ -238,7 +254,7 @@ function erase(slot) {   // the unit and everything saved about it
   for (const [table, column] of [['units', 'slot'], ['energy', 'unit'], ['climate', 'unit'], ['schedules', 'unit'], ['timers', 'unit']]) db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(slot);
   db.prepare('DELETE FROM kv WHERE key = ?').run(`energy.meta.${slot}`);
   settings.forgetUnit(slot);
-  delete live[slot]; delete lastSeen[slot]; delete powerSource[slot];
+  delete live[slot]; delete lastSeen[slot]; delete powerSource[slot]; delete told[slot];
 }
 async function removeUnit(slot) {
   const all = slots();
@@ -279,6 +295,6 @@ module.exports = {
   slots, addUnit, addUnits, removeUnit, create: createUnit, erase, setName, setLook, reload: unitsChanged, bus, views, view, startAdapter, startSampling, connection, command, frostWash, rename, setTempStep, setFacing, setSwingSpeed, logEvent,
   events: (n = 50) => listEvents.all(n),
   test: async (s) => { const a = createAdapter(s, slots()); try { return await a.test(); } finally { try { await a.stop(); } catch (e) {} } },
-  stop: async () => { clearInterval(sampleTimer); for (const a of adapters) await a.stop(); },
+  stop: async () => { clearInterval(sampleTimer); clearInterval(watchTimer); for (const a of adapters) await a.stop(); },
   names: () => Object.fromEntries(slots().map((s) => [s, meta(s).name])),
 };

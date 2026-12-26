@@ -37,7 +37,8 @@ Assistant) · Open-Meteo weather · Docker, Docker Compose and Unraid
   follows what the unit is doing.
 - **Made for iPhone, iPad and desktop:** a floating tab bar at the bottom on a phone; tabs along the top and cards side by side
   on an iPad or computer. Add it to your home screen and it opens like an app.
-- **A setup page** on the first start. Each air conditioner can use a different connection.
+- **A setup page** on the first start: sign in to the services you use, and your air conditioners are found on them. Then, if you like, the
+  weather, energy rates, room sensors, schedules and theme. Each air conditioner can use a different connection.
 - **Backup and reset:** export your history, names and schedules to a file and import them again; run the setup again, or erase everything.
 - **Tells you about new versions** (and can be told not to). It never updates itself.
 - **A demo** with two pretend units and a year of history, so you can try it without an air conditioner.

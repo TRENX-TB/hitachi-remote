@@ -25,6 +25,7 @@ const truthy = (v) => ['on', 'true', '1', 'yes', 'problem', 'dirty', 'detected']
 class HomeAssistantAdapter extends Adapter {
   constructor(settings, log, slots) {
     super('homeassistant', settings, log, slots);
+    this.reports = true;
     this.base = (settings.ha.url || '').replace(/\/+$/, '');
     this.token = settings.ha.token;
     this.lastMode = Object.fromEntries(this.slots.map((s) => [s, 'cool']));

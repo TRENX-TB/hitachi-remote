@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0
+
+- **The setup starts with your services.** Turn on airCloud Go, ESPHome, Home Assistant or MQTT and sign in: the units on them are found
+  and filled in for you. You only name them.
+- **New optional steps in the setup:** your town for the weather, energy rates, room sensors from Home Assistant (Tuya, Zigbee …),
+  schedules, and the theme. "Skip the Rest" jumps to the end.
+- **Connecting isn't Offline any more.** A unit says Connecting… while the app is still trying, and Offline when it hasn't answered after
+  45 seconds, or as soon as its service says it is off.
+- A unit whose service stops answering for 3 minutes is now shown as Offline. Before, a cloud unit went on looking online with old readings,
+  and those were logged.
+- The dot beside a unit's name is about that unit.
+
 ## 1.7.0
 
 - **Time zone:** choose it in the setup or under More, on a map with a pin or from a list. It starts as your phone's or computer's own.

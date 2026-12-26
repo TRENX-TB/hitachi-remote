@@ -18,7 +18,7 @@ async function refreshSummary() { try { S.summary = await api('GET', '/api/energ
 async function bootstrap() { applyBoot(await api('GET', '/api/bootstrap'), false); }
 function applyBoot(b, cached) {
   if (!cached) store('boot', b);
-  S.units = {}; b.units.forEach((u) => { S.units[u.slot] = u; });
+  S.units = {}; b.units.forEach((u) => { S.units[u.slot] = cached && !u.online ? { ...u, connecting: true } : u; });   // kept from last time: it may be back by now
   SLOTS = b.units.map((u) => u.slot);
   if (!SLOTS.includes(S.sel)) { S.sel = SLOTS[0]; store('sel', S.sel); }
   Object.assign(S, { conn: b.connection, settings: b.settings, schedules: b.schedules, timers: b.timers, log: b.log, summary: b.summary, server: b.server, update: b.update });
@@ -34,11 +34,22 @@ function applyBoot(b, cached) {
   loadWeather(); loadSensors();
 }
 
+/* No word from the server itself for a while: nothing on screen can be trusted as live any more. */
+let lostT = 0;
+function lost() {
+  lostT = lostT || setTimeout(() => {
+    if (document.hidden) { lostT = 0; return; }
+    S.conn = { ...S.conn, state: 'error', message: 'Can’t reach your server' }; renderConn();
+    SLOTS.forEach((s) => { S.units[s] = { ...S.units[s], online: false, connecting: false }; renderUnit(s); });
+  }, 45000);
+}
+function found() { clearTimeout(lostT); lostT = 0; }
+
 let es = null, esWasOpen = false;
 function connectStream() {
   try { if (es) es.close(); } catch (e) {}
   es = new EventSource('/api/stream');
-  es.addEventListener('hello', () => { if (esWasOpen) bootstrap().catch(() => {}); esWasOpen = true; });
+  es.addEventListener('hello', () => { found(); if (esWasOpen) bootstrap().catch(() => {}); esWasOpen = true; });
   es.addEventListener('unit', (e) => { const v = JSON.parse(e.data); if (!SLOTS.includes(v.slot)) return; const old = S.units[v.slot]; S.units[v.slot] = v; LG.whenIdle(() => { renderUnit(v.slot); if (!old || old.name !== v.name) renderNames(); }); });
   es.addEventListener('sensors', (e) => { S.rs = JSON.parse(e.data); LG.whenIdle(() => { renderSensorsSub(); }); });
   es.addEventListener('weather', (e) => { S.wx = JSON.parse(e.data); LG.whenIdle(renderWeather); });
@@ -49,7 +60,7 @@ function connectStream() {
   es.addEventListener('settings', (e) => { S.settings = JSON.parse(e.data); LG.whenIdle(() => { renderEnergy(); renderConn(); renderUnitRows(); renderEspUnits(); }); });
   es.addEventListener('update', (e) => { S.update = JSON.parse(e.data); LG.whenIdle(renderUpdate); });
   es.addEventListener('log', (e) => { S.log.unshift(JSON.parse(e.data)); S.log = S.log.slice(0, 50); LG.whenIdle(renderHistory); });
-  es.onerror = () => { S.conn = { ...S.conn, state: 'connecting' }; renderConn(); };
+  es.onerror = () => { if (S.conn.state !== 'error') { S.conn = { ...S.conn, state: 'connecting' }; renderConn(); } lost(); };
 }
 
 LG.on('show', (screen) => {
@@ -107,5 +118,5 @@ AirViz.init();
 syncThemeUi();
 try { const c = load('boot', null); if (c && c.server && c.units && c.units.length) applyBoot({ ...c, connection: { ...c.connection, state: 'connecting' } }, true); } catch (e) {}
 (function boot(n) {   // if the server can't be reached, keep what's on screen and keep trying, a little less often each time
-  bootstrap().then(connectStream).catch((e) => { if (!n) fail(e); setTimeout(() => boot(n + 1), Math.min(15000, 1500 * (n + 1))); });
+  bootstrap().then(() => { found(); connectStream(); }).catch((e) => { lost(); if (!n) fail(e); setTimeout(() => boot(n + 1), Math.min(15000, 1500 * (n + 1))); });
 })(0);
