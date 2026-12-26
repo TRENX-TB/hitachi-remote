@@ -26,7 +26,9 @@ LABEL org.opencontainers.image.title="Hitachi Remote" \
 
 # tini passes signals on, tzdata makes TZ work, su-exec is for starting as root (docker/entrypoint.sh).
 # npm and its own dependencies aren't needed to run the app, so they go.
-RUN apk add --no-cache tini su-exec tzdata \
+# apk upgrade: Alpine's security fixes that are newer than the base image.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache tini su-exec tzdata \
  && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 ENV NODE_ENV=production \
