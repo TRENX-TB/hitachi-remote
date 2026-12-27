@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Shown by Unraid's Community Apps -->
 <CommunityApplications>
-  <Profile>TRENX-TB makes small self-hosted apps for the home, as a hobby. Each one is a single Docker container with a web page made for iPhone and iPad.</Profile>
+  <Profile>Hi, I'm TRENX-TB. I make small, self-hosted apps for things I use. No cloud, no accounts, and easy to use from a phone.</Profile>
   <Icon>https://raw.githubusercontent.com/TRENX-TB/hitachi-remote/main/public/icon-512.png</Icon>
   <WebPage>https://github.com/TRENX-TB/hitachi-remote</WebPage>
 </CommunityApplications>
