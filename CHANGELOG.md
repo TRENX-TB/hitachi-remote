@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2
+
+- The page's name in the top bar is in the middle of the screen. Before, a unit's name beside it pushed it to the right.
+
 ## 1.8.1
 
 Security fixes, from GitHub's code scanning. Updating is recommended, above all if others can reach the app.
