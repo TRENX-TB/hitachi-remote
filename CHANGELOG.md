@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.5
+
+- The chosen tab's icon no longer flashes white when the glass lens lifts off the tab bar.
+
 ## 1.8.4
 
 - Scrolling with a finger on the temperature bar scrolls the page, and no longer changes the temperature. Slide it sideways to set it; a tap on
