@@ -50,7 +50,7 @@
           <button class="fill-btn temp-btn" data-tstep="1" aria-label="Warmer"><span data-icon="plus"></span></button>
         </div>
         <div class="temp-sub" data-r="tsub">—</div>
-        <input type="range" class="slider temp-range" id="t-range" min="16" max="32" step="0.5" value="22" aria-label="Target temperature">
+        <div class="slider-box"><input type="range" class="slider temp-range" id="t-range" min="16" max="32" step="0.5" value="22" aria-label="Target temperature"><i class="slide-touch"></i></div>
         <div class="card-head spaced"><span class="card-cap">Mode</span><span class="card-val" data-r="modev">—</span></div>
         <div class="cat-grid five mode-grid" data-search="Mode" data-kw="cool heat dry fan auto">
           <button class="cat-btn" data-setmode="cool" style="--mc:#0a84ff"><span data-icon="snow"></span>Cool</button>
@@ -313,7 +313,7 @@
               <div>
                 <div class="slider-row">
                   <span data-icon="layers" class="ico"></span>
-                  <div class="slider-box"><input id="tint-range" class="slider" type="range" min="0" max="100" step="1" value="41" data-detents="0,50,100" data-snap="4" oninput="setGlassAmt(this.value)" aria-label="Glass: clear, blurred or tinted"><i class="tick"></i></div>
+                  <div class="slider-box"><input id="tint-range" class="slider" type="range" min="0" max="100" step="1" value="41" data-detents="0,50,100" data-snap="4" oninput="setGlassAmt(this.value)" aria-label="Glass: clear, blurred or tinted"><i class="slide-touch"></i><i class="tick"></i></div>
                   <span data-icon="layersfill" class="ico"></span>
                 </div>
                 <div class="slider-ends"><span>Clear</span><span>Blur</span><span>Tinted</span></div>
@@ -332,9 +332,9 @@
             </button>
             <div class="row block" id="refract-amount">
               <span class="row-sub">Amount</span>
-              <div class="slider-row"><span class="end">Less</span><input id="refract-range" class="slider" type="range" min="0" max="100" step="1" value="50" oninput="setRefraction(this.value)" aria-label="Refraction amount"><span class="end">More</span></div>
+              <div class="slider-row"><span class="end">Less</span><div class="slider-box"><input id="refract-range" class="slider" type="range" min="0" max="100" step="1" value="50" oninput="setRefraction(this.value)" aria-label="Refraction amount"><i class="slide-touch"></i></div><span class="end">More</span></div>
               <span class="row-sub">Smoothness</span>
-              <div class="slider-row"><span class="end">Crisp</span><input id="smooth-range" class="slider" type="range" min="0" max="100" step="1" value="50" oninput="setSmoothness(this.value)" aria-label="Refraction smoothness"><span class="end">Soft</span></div>
+              <div class="slider-row"><span class="end">Crisp</span><div class="slider-box"><input id="smooth-range" class="slider" type="range" min="0" max="100" step="1" value="50" oninput="setSmoothness(this.value)" aria-label="Refraction smoothness"><i class="slide-touch"></i></div><span class="end">Soft</span></div>
             </div>
             <button class="row" onclick="resetAppearance()"><span class="row-lead"><span class="tile" style="--t:#ff453a"><span data-icon="refresh"></span></span><span id="reset-label" class="row-label danger">Reset Appearance</span></span></button>
           </div>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.4
+
+- Scrolling with a finger on the temperature bar scrolls the page, and no longer changes the temperature. Slide it sideways to set it; a tap on
+  it does nothing. The sliders under Appearance work the same way.
+- Scrolling from the tab bar no longer opens another tab.
+
 ## 1.8.3
 
 - On a phone, the unit's button in the top bar shrinks to its dot as you scroll, so the page's name has room beside every unit's name. Tap the

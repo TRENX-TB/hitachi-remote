@@ -285,3 +285,47 @@ function dateButtons(id, st, reload) {
 }
 dateButtons('en', S.en, loadEnergy);
 dateButtons('cl', S.cl, loadClimate);
+
+/* ------------------------------ scrolling past a slider or the tab bar ------------------------------
+   A finger has to go clearly sideways before it holds a slider: up and down is the page scrolling, and a tap changes nothing.
+   The slider then moves along with the finger from where it was. A mouse holds it at once, where it was pressed. */
+const SLIDE_FROM = 10;
+$$('.slide-touch').forEach((pad) => {
+  const el = pad.parentNode.querySelector('.slider');
+  let hold = null;
+  const track = () => Math.max(1, pad.offsetWidth - 37);   // the thumb is 37 px wide
+  const slide = (f) => {
+    const was = el.value, min = Number(el.min), max = Number(el.max);   // read each time: a unit has its own limits
+    el.value = min + Math.max(0, Math.min(1, f)) * (max - min);
+    if (el.value !== was) el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const at = () => (el.value - el.min) / (el.max - el.min);
+  const grab = (x) => { hold.on = true; hold.x = x; hold.f = at(); el.classList.add('dragging'); GLens.drag = true; pad.setPointerCapture(hold.id); };
+  pad.addEventListener('pointerdown', (e) => {
+    if (hold || e.button) return;
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, value: el.value, on: false };
+    if (e.pointerType !== 'mouse') return;
+    grab(e.clientX); slide(hold.f = (e.clientX - pad.getBoundingClientRect().left - 18.5) / track());
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (!hold || e.pointerId !== hold.id) return;
+    const dx = Math.abs(e.clientX - hold.x), dy = Math.abs(e.clientY - hold.y);
+    if (!hold.on && dx >= SLIDE_FROM && dx > 1.5 * dy) grab(e.clientX);
+    if (hold.on) slide(hold.f + (e.clientX - hold.x) / track());
+  });
+  ['pointerup', 'pointercancel'].forEach((name) => pad.addEventListener(name, (e) => {
+    if (!hold || e.pointerId !== hold.id) return;
+    const { on, value } = hold; hold = null; el.classList.remove('dragging');
+    if (on && el.value !== value) el.dispatchEvent(new Event('change', { bubbles: true }));
+  }));
+  pad.addEventListener('touchmove', (e) => { if (hold && hold.on) e.preventDefault(); }, { passive: false });   // held: the page stays put
+});
+{
+  const bar = $i('ios-tabbar'); let from = null;
+  bar.addEventListener('touchstart', (e) => { from = { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false }; }, { passive: true });
+  bar.addEventListener('touchmove', (e) => {
+    const dx = Math.abs(e.touches[0].clientX - from.x), dy = Math.abs(e.touches[0].clientY - from.y);
+    if (dx > 6 && dx > dy) from.on = true;
+    if (from.on) e.preventDefault();
+  }, { passive: false });
+}
