@@ -18,13 +18,11 @@ function setColourTone(tone) {
   store('ctone', tone === 'light' ? 'light' : 'dark');
   if (currentTheme() === 'colourful') { sset(LG_KEY + 'theme', load('ctone', 'dark')); applyTheme(load('ctone', 'dark')); syncThemeUi(); }
 }
-function cycleTheme() { haptic(); setAppTheme(THEMES[(THEMES.indexOf(currentTheme()) + 1) % 3]); }
 function syncThemeUi() {
   const t = currentTheme();
   if (segSetters.theme) segSetters.theme(t);
   if (segSetters.ctone) segSetters.ctone(html.classList.contains('dark') ? 'dark' : 'light');
   $i('colour-tone')?.classList.toggle('hidden', t !== 'colourful');
-  setIcon($i('hdr-theme-ic'), t === 'light' ? 'sun' : t === 'dark' ? 'moon' : 'palette');
   if (t === 'colourful') $i('meta-theme-color')?.setAttribute('content', getComputedStyle(html).getPropertyValue('--mbg').trim() || '#000000');
 }
 /* the glass keeps pictures of each screen; tell it they're out of date (two separate changes it watches) */
@@ -78,10 +76,3 @@ GLens.keepUp = function (dt) { if (this.level() !== 'low') kitKeepUp.call(this, 
 // a slider seen through the glass keeps its own colour: the kit fills it with the lens's, which Colourful makes easier to read
 const kitRangeEl = GLens.rangeEl;
 GLens.rangeEl = function (o, cs, pal) { return kitRangeEl.call(this, o, cs, { ...pal, acc: `rgb(${cs.getPropertyValue('--accent').trim().split(/\s+/).join(', ')})` }); };
-
-/* the page's name in the top bar stays in the middle of the screen: how much room the wider side of the bar takes (app.css) */
-(() => {
-  const bar = document.querySelector('.hdr'), sides = [bar.querySelector('.hdr-left'), document.getElementById('header-ctrls')];
-  const measure = () => bar.style.setProperty('--hdr-side', Math.max(...sides.map((el) => el.offsetWidth)) + 'px');
-  const watch = new ResizeObserver(measure); sides.forEach((el) => watch.observe(el)); measure();
-})();

@@ -12,13 +12,11 @@ function renderUpdate() {
   updateBadge();
 }
 $i('up-check').addEventListener('click', async (e) => {
-  LG.haptic();
   const btn = e.currentTarget; btn.disabled = true;
   try { S.update = await api('POST', '/api/update/check'); renderUpdate(); LG.toast(S.update.error || (S.update.newer ? `Version ${S.update.latest} is available` : 'Up to date'), S.update.error ? 'warn' : 'ok'); } catch (err) { fail(err); }
   btn.disabled = false;
 });
 $i('up-auto').addEventListener('click', async () => {
-  LG.haptic();
   try { S.settings = await api('PUT', '/api/settings', { updateCheck: !S.settings.updateCheck }); renderUpdate(); } catch (e) { fail(e); }
 });
 
@@ -36,7 +34,7 @@ function importedText(r) {
 $i('bk-export').addEventListener('click', (e) => { if (S.settings.demo) { e.preventDefault(); LG.toast('Turn Demo Mode off first: its history is made up', 'warn'); } });
 $i('bk-file').addEventListener('change', async (e) => {
   const input = e.target;
-  LG.haptic(); setText($i('bk-import-sub'), 'Importing…');
+  setText($i('bk-import-sub'), 'Importing…');
   try { const r = await importBackup(input.files[0]); if (r) { S.en.data = S.cl.data = null; await bootstrap(); LG.toast(importedText(r), 'ok'); } } catch (err) { fail(err); }
   input.value = ''; setText($i('bk-import-sub'), 'Adds what isn’t here yet');
 });
@@ -46,6 +44,6 @@ $i('rs-setup').addEventListener('click', (e) => confirmTap(e.currentTarget, 'Tap
 }));
 $i('rs-word').addEventListener('input', (e) => { $i('rs-erase').disabled = e.target.value.trim().toUpperCase() !== 'ERASE'; });
 $i('rs-erase').addEventListener('click', async (e) => {
-  LG.haptic(); e.currentTarget.disabled = true;
+  e.currentTarget.disabled = true;
   try { await api('POST', '/api/reset', { what: 'everything', confirm: 'ERASE' }); store('boot', null); location.replace('/setup'); } catch (err) { fail(err); }
 });

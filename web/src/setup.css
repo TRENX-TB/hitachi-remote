@@ -1,6 +1,6 @@
 /* ============================== the setup wizard (13-wizard.js) ==============================
    Everything in it is one of the kit's parts (.card, .row, .field, .switch, .big-btn …). These are the few it doesn't have. */
-html.in-setup :is(#tabbar-wrap, #nav-status-pill, #hdr-alloff, #screen-home) { display: none !important; }   /* the app waits behind it */
+html.in-setup :is(#tabbar-wrap, #nav-status-pill, #header-ctrls, #screen-home) { display: none !important; }   /* the app waits behind it */
 html.in-setup body { padding-bottom: 0; }
 #screen-setup { max-width: 560px; }                                    /* a reading width on iPad and desktop; the phone's own on a phone */
 #screen-setup .large-title { outline: none; padding-bottom: 0; }
