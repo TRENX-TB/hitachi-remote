@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A remote, temperature history and energy monitor for Hitachi air conditioners.</b><br>
-  Self-hosted in one small Docker container. Made for iPhone and iPad.
+  Self-hosted in one small Docker container.
 </p>
 
 <p align="center">
