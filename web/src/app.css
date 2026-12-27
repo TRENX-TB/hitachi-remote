@@ -68,7 +68,11 @@ input.field[type="time"] { width: auto; min-width: 110px; font-variant-numeric: 
 .temp-big .deg { margin-left: 1px; font-size: 30px; vertical-align: 22px; color: var(--label2); }
 .is-off .temp-big { color: var(--label2); }
 .temp-sub { margin-top: 8px; font-size: var(--fs2); line-height: var(--lh2); text-align: center; color: var(--label2); font-variant-numeric: tabular-nums; }
-.temp-range { margin-top: 10px; }
+.slider-box:has(.temp-range) { margin-top: 15px; }
+/* a slider's touches land on this instead: up and down scrolls the page, and only a sideways slide moves the slider (11-events.js) */
+.slide-touch { position: absolute; left: 0; right: 0; top: 50%; height: 38px; transform: translateY(-50%); touch-action: pan-y; cursor: pointer; }
+.slider-box + .end { text-align: right; }
+#ios-tabbar { touch-action: pan-y; }   /* the same for the tab bar */
 .card-val { font-size: var(--fs2); line-height: var(--lh2); font-weight: 600; color: var(--label2); }
 .card-head.spaced + .cat-grid { margin-top: 0; }
 .cat-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
