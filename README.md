@@ -125,16 +125,18 @@ docker run -d --name hitachi-remote --restart unless-stopped \
 
 ### Unraid
 
+In Unraid's terminal, for a new install:
+
 ```bash
-cd /mnt/user/appdata
-git clone https://github.com/TRENX-TB/hitachi-remote.git hitachi-remote-src
-cd hitachi-remote-src
-docker build -t hitachi-remote:latest .
-cp unraid/hitachi-remote.xml /boot/config/plugins/dockerMan/templates-user/my-hitachi-remote.xml
+wget -O /boot/config/plugins/dockerMan/templates-user/my-hitachi-remote.xml \
+  https://raw.githubusercontent.com/TRENX-TB/hitachi-remote/main/unraid/hitachi-remote.xml
 ```
 
-Then **Docker → Add Container → Template → hitachi-remote**, check the port, the appdata folder and the time zone, and **Apply**. The last
-command is for the first time only: it would replace the settings Unraid saved for the container.
+Then **Docker → Add Container → Template → hitachi-remote**, check the port, the appdata folder and the time zone, and **Apply**. Unraid
+downloads the ready-made image `ghcr.io/trenx-tb/hitachi-remote`, for Intel and AMD processors.
+
+**Did you build the image yourself before?** Don't run the command above: it would replace the settings Unraid saved. Open the container's
+**Edit**, change **Repository** to `ghcr.io/trenx-tb/hitachi-remote:latest`, and **Apply**. Settings and history stay.
 
 **On br0 (a custom network)** the container has an IP address of its own, and Unraid ignores the port mapping. Give it a **Fixed IP
 address** that nothing else uses, outside your router's DHCP range, and open `http://THAT-IP:24726`, not your server's address. The
@@ -303,8 +305,8 @@ git pull
 docker compose up -d --build --pull always
 ```
 
-On Unraid: `git pull`, `docker build --pull -t hitachi-remote:latest .`, then the container's **Edit → Apply** (a restart alone
-keeps the old version).
+On Unraid: **Docker → Check for Updates**, then **apply update** beside the container. If you build the image yourself: `git pull`,
+`docker build --pull -t hitachi-remote:latest .`, then the container's **Edit → Apply** (a restart alone keeps the old version).
 
 **Its dependencies:** Dependabot opens pull requests every week for the npm packages, the base image and the GitHub Actions, and
 CI builds, tests and scans each one. By hand:
