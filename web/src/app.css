@@ -12,13 +12,19 @@ html.dark { --u1: #3987e5; --tc: 255 138 80; --hc: 64 160 255; --oc: 152 157 166
 #hdr-alloff.is-on { color: rgb(var(--ios-green)); }   /* something is running */
 /* the chosen tab's colour fades in once the lens has come to rest */
 #tab-row:not(.lens-open) .tab.is-active { transition: color .35s ease .06s; }
-/* the page's name stands in the middle of the screen, not between the two buttons: it keeps clear of the wider one on both sides
-   (--hdr-side, measured in 04-theme-motion.js). Beside a unit's name it shows only when all of it fits: otherwise the word wraps to a
-   second line, which is cut off. */
+/* the page's name stands in the middle of the screen, clear of the buttons on both sides */
 #header-ctrls { margin-left: auto; }
-#header-title { position: absolute; left: var(--hdr-side, 88px); right: var(--hdr-side, 88px); top: calc(50% - 11px); height: 22px; line-height: 22px; }
-.hdr-left:has(#nav-status-pill:not(.hidden)) + #header-title { white-space: normal; }
-.hdr-left:has(#nav-status-pill:not(.hidden)) + #header-title::before { content: ""; display: inline-block; width: 1px; margin-left: -1px; }
+#header-title { position: absolute; left: 88px; right: 88px; top: calc(50% - 11px); height: 22px; line-height: 22px; }
+/* a phone: once that name is in the bar, the unit's name makes room for it and only its dot stays (still a button) */
+@media (max-width: 739px) {
+  #nav-status-pill.unit-pill { transition: padding .25s ease, gap .25s ease; }
+  #status-text { max-width: 200px; transition: max-width .25s cubic-bezier(.2, .8, .2, 1), opacity .15s ease; }
+  .pill-chev { width: 14px; overflow: hidden; transition: width .25s ease, opacity .15s ease; }
+  .hdr:has(#header-title:not(.is-collapsed)) #nav-status-pill.unit-pill { padding: 0 18px; gap: 0; }
+  .hdr:has(#header-title:not(.is-collapsed)) #status-text { max-width: 0; opacity: 0; }
+  .hdr:has(#header-title:not(.is-collapsed)) .pill-chev { width: 0; opacity: 0; }
+  #header-title:not(.is-collapsed) { transition-delay: .12s; }
+}
 
 /* ------------------------------ lists: what the kit's rows don't have ------------------------------ */
 a.row { color: inherit; text-decoration: none; }

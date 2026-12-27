@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.3
+
+- On a phone, the unit's button in the top bar shrinks to its dot as you scroll, so the page's name has room beside every unit's name. Tap the
+  dot to choose a unit.
+
 ## 1.8.2
 
 - The page's name in the top bar is in the middle of the screen. Before, a unit's name beside it pushed it to the right.
