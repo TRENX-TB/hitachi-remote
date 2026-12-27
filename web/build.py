@@ -23,6 +23,10 @@ head = fill(head, '<meta name="apple-mobile-web-app-title" content="My App">', '
 head = fill(head, '<title>My App</title>', '<title>Hitachi Remote</title>\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">\n<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">')
 head = fill(head, "var LG_KEY = 'lg_';", "var LG_KEY = 'hr_';")    # each app built from the kit needs its own storage prefix
 
+# no haptics in this app: the kit's own calls stay, and do nothing
+a = engine.index("const hapticInput = $('#haptic input')"); z = "hapticInput.addEventListener('click', e => e.stopPropagation());"
+engine = fill(engine, engine[a:engine.index(z, a) + len(z)], 'function haptic() {}')
+
 html = '\n'.join([
     head, (src / 'app.css').read_text() + (src / 'setup.css').read_text() + '</style>', '</head>', '<body>',
     (src / 'body.html').read_text(),

@@ -4,6 +4,8 @@
 
 - On a phone, the unit's button in the top bar shrinks to its dot as you scroll, so the page's name has room beside every unit's name. Tap the
   dot to choose a unit.
+- The theme button is gone from the top bar: choose the theme under More → Appearance, or in the setup.
+- No more haptics.
 
 ## 1.8.2
 

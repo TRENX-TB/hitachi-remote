@@ -111,7 +111,7 @@ function renderSensorUnits() {
   }).join('');
   setHTML($i('rs-units'), html);
   const show = (sel) => setText(sel.closest('.row').querySelector('[data-rsv]'), sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '');
-  $$('[data-rs]').forEach((sel) => { show(sel); sel.addEventListener('change', () => { show(sel); LG.haptic(); }); });
+  $$('[data-rs]').forEach((sel) => { show(sel); sel.addEventListener('change', () => { show(sel); }); });
 }
 async function findSensors(quiet) {
   const btn = $i('rs-find'); btn.disabled = true; setText(btn.lastChild, 'Finding…');

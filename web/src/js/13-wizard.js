@@ -76,11 +76,11 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
     e.target.removeAttribute('aria-invalid');
     const row = e.target.closest('.row'), err = row && (row.querySelector('.wiz-error') || (row.nextElementSibling && row.nextElementSibling.matches('.wiz-error') ? row.nextElementSibling : null));
     if (err) err.remove();
-    if (e.target.tagName === 'SELECT') { LG.haptic(); mirror(e.target); if ('redraw' in e.target.dataset) draw(); }
+    if (e.target.tagName === 'SELECT') { mirror(e.target); if ('redraw' in e.target.dataset) draw(); }
   });
   root.addEventListener('change', async (e) => {
     if (!e.target.dataset.file || !e.target.files[0]) return;
-    LG.haptic(); e.target.disabled = true;
+    e.target.disabled = true;
     try { await steps(data)[at].actions[e.target.dataset.file](e.target.files[0]); } catch (err) { fail(err); }
     draw();
   });
@@ -94,7 +94,6 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-next], [data-skip], [data-flip], [data-add], [data-remove], [data-do]');
     if (!b || b.disabled || busy) return;
-    LG.haptic();
     if ('next' in b.dataset) next();
     else if ('skip' in b.dataset) skip();
     else if (b.dataset.flip) { set(b.dataset.flip, !get(b.dataset.flip)); setSwitch(b.querySelector('.switch'), get(b.dataset.flip)); setTimeout(draw, canAnimate() ? 260 : 0); }
@@ -112,7 +111,7 @@ function createWizard({ screen, title, data, blank = {}, steps, finish }) {
   });
   /* Back (the header's button, the browser's, a swipe) goes one step back. Without these the kit's own would leave the page.
      'wizardback' is the browser's popstate, handed on by the first script in body.html. */
-  back.addEventListener('click', (e) => { e.stopImmediatePropagation(); LG.haptic(); if (!busy) history.back(); }, true);
+  back.addEventListener('click', (e) => { e.stopImmediatePropagation(); if (!busy) history.back(); }, true);
   addEventListener('wizardback', (e) => go(Math.min((e.detail && e.detail.wizard) || 0, steps(data).length - 1)));
   addEventListener('touchstart', (e) => { if (e.touches[0].clientX <= 24) e.stopPropagation(); }, { capture: true, passive: true });
 

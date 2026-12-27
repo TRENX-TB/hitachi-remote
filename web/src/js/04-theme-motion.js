@@ -18,13 +18,11 @@ function setColourTone(tone) {
   store('ctone', tone === 'light' ? 'light' : 'dark');
   if (currentTheme() === 'colourful') { sset(LG_KEY + 'theme', load('ctone', 'dark')); applyTheme(load('ctone', 'dark')); syncThemeUi(); }
 }
-function cycleTheme() { haptic(); setAppTheme(THEMES[(THEMES.indexOf(currentTheme()) + 1) % 3]); }
 function syncThemeUi() {
   const t = currentTheme();
   if (segSetters.theme) segSetters.theme(t);
   if (segSetters.ctone) segSetters.ctone(html.classList.contains('dark') ? 'dark' : 'light');
   $i('colour-tone')?.classList.toggle('hidden', t !== 'colourful');
-  setIcon($i('hdr-theme-ic'), t === 'light' ? 'sun' : t === 'dark' ? 'moon' : 'palette');
   if (t === 'colourful') $i('meta-theme-color')?.setAttribute('content', getComputedStyle(html).getPropertyValue('--mbg').trim() || '#000000');
 }
 /* the glass keeps pictures of each screen; tell it they're out of date (two separate changes it watches) */
