@@ -2,7 +2,7 @@
 /* Owns the connections in use (an adapter for each provider, with its own units) and the live state of every unit.
    Everything that changes is broadcast to browsers over Server-Sent Events. */
 const EventEmitter = require('events');
-const { db, slots } = require('./db');
+const { db, slots, save: saveReadings } = require('./db');
 const settings = require('./settings');
 const energy = require('./energy');
 const climate = require('./climate');
@@ -97,6 +97,7 @@ async function connect() {
     // a unit that moves to another connection starts afresh: what the old one said (the demo, say) isn't about this one
     for (const slot of adapter.slots) if (before[slot] && before[slot] !== adapter.name) { delete live[slot]; delete lastSeen[slot]; delete powerSource[slot]; bus.emit('event', 'unit', view(slot)); }
   }
+  saveReadings();   // before made-up history comes in or goes out
   if (s.backend === 'mock') {
     const n = energy.seedDemoHistory();
     if (n) log.info(`seeded ${n} hours of demo energy history`);
@@ -251,6 +252,7 @@ async function addUnits(list) {
   return views();
 }
 function erase(slot) {   // the unit and everything saved about it
+  saveReadings();
   for (const [table, column] of [['units', 'slot'], ['energy', 'unit'], ['climate', 'unit'], ['schedules', 'unit'], ['timers', 'unit']]) db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(slot);
   db.prepare('DELETE FROM kv WHERE key = ?').run(`energy.meta.${slot}`);
   settings.forgetUnit(slot);

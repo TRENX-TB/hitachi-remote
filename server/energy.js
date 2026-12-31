@@ -3,15 +3,21 @@
    Every minute each unit is sampled. If the unit reports a cumulative kWh counter, the counter's
    increase is recorded; otherwise its power draw (measured, or estimated from its state) is
    integrated over time. kWh and cost are stored per unit per local hour; cost uses the rate that
-   applied at that moment (flat or peak/off-peak). */
-const { db, slots, kvGet, kvSet } = require('./db');
+   applied at that moment (flat or peak/off-peak). New energy waits in memory (energy_new) and is saved every 10 minutes (db.js);
+   energy_all has both, so an hour can have two rows there: one saved, one waiting. */
+const { db, slots, kvGet, kvSet, kvLater, save, saveWith } = require('./db');
 const settings = require('./settings');
 const { outdoorAt } = require('./adapters/mock');
 const { MON, DOW, pad, ymd, parseDate, weekStart, nav, cell } = require('./period');
 
-const upsert = db.prepare(`INSERT INTO energy (unit, hour, kwh, cost) VALUES (?, ?, ?, ?)
-  ON CONFLICT(unit, hour) DO UPDATE SET kwh = kwh + excluded.kwh, cost = cost + excluded.cost`);
-const rowsBetween = db.prepare('SELECT unit, hour, kwh, cost FROM energy WHERE hour >= ? AND hour < ? ORDER BY hour');
+db.exec(`
+CREATE TEMP TABLE energy_new (unit TEXT NOT NULL, hour INTEGER NOT NULL, kwh REAL NOT NULL, cost REAL NOT NULL, PRIMARY KEY (unit, hour));
+CREATE TEMP VIEW energy_all AS SELECT unit, hour, kwh, cost FROM energy UNION ALL SELECT unit, hour, kwh, cost FROM energy_new;
+`);
+const ADD_UP = 'ON CONFLICT(unit, hour) DO UPDATE SET kwh = kwh + excluded.kwh, cost = cost + excluded.cost';
+saveWith(`INSERT INTO energy (unit, hour, kwh, cost) SELECT unit, hour, kwh, cost FROM energy_new WHERE true ${ADD_UP}; DELETE FROM energy_new;`);
+const upsert = db.prepare(`INSERT INTO energy_new (unit, hour, kwh, cost) VALUES (?, ?, ?, ?) ${ADD_UP}`);
+const rowsBetween = db.prepare('SELECT unit, hour, kwh, cost FROM energy_all WHERE hour >= ? AND hour < ? ORDER BY hour');
 
 const hourStart = (ts) => { const d = new Date(ts); d.setMinutes(0, 0, 0); return Math.floor(d.getTime() / 1000); };
 
@@ -30,7 +36,7 @@ function sample(unit, s, now = Date.now()) {
     const prev = meta.counter;
     const delta = prev == null ? 0 : s.energyTotalKwh - prev;
     if (delta > 0 && delta < 60) add(unit, now, delta);       // ignore counter resets and absurd jumps
-    if (prev !== s.energyTotalKwh) kvSet(`energy.meta.${unit}`, { ...meta, counter: s.energyTotalKwh });
+    if (prev !== s.energyTotalKwh) kvLater(`energy.meta.${unit}`, { ...meta, counter: s.energyTotalKwh });
   } else {
     const p = last[unit];
     const dt = p ? Math.min(now - p.ts, 5 * 60e3) : 0;        // never bridge long gaps (restart, outage)
@@ -105,8 +111,10 @@ function series(view, dateStr) {
   };
 }
 
-const sumBetween = db.prepare('SELECT unit, SUM(kwh) kwh, SUM(cost) cost FROM energy WHERE hour >= ? AND hour < ? GROUP BY unit');
-const sumAll = db.prepare('SELECT unit, SUM(kwh) kwh, SUM(cost) cost, MIN(hour) first FROM energy GROUP BY unit');
+const sumBetween = db.prepare('SELECT unit, SUM(kwh) kwh, SUM(cost) cost FROM energy_all WHERE hour >= ? AND hour < ? GROUP BY unit');
+// the whole history, so the saved rows are summed on their own first (twice as fast)
+const sumAll = db.prepare(`SELECT unit, SUM(kwh) kwh, SUM(cost) cost, MIN(hour) first FROM (
+  SELECT unit, SUM(kwh) kwh, SUM(cost) cost, MIN(hour) hour FROM energy GROUP BY unit UNION ALL SELECT unit, kwh, cost, hour FROM energy_new) GROUP BY unit`);
 function perUnit(rows) {   // kWh and cost of every unit, and of all of them together
   const o = { total: { kwh: 0, cost: 0 } };
   for (const u of slots()) o[u] = { kwh: 0, cost: 0 };
@@ -128,6 +136,7 @@ function summary() {
 }
 
 function recalculateCosts() {
+  save();
   const s = settings.get();
   const rows = db.prepare('SELECT unit, hour, kwh FROM energy').all();
   const upd = db.prepare('UPDATE energy SET cost = ? WHERE unit = ? AND hour = ?');
@@ -136,6 +145,7 @@ function recalculateCosts() {
 }
 
 function csv(names, unit) {
+  save();
   const rows = db.prepare(`SELECT unit, hour, kwh, cost FROM energy ${unit ? 'WHERE unit = ?' : ''} ORDER BY hour, unit`).all(...(unit ? [unit] : []));
   const lines = ['hour_start_local,unit,unit_name,kwh,cost'];
   for (const r of rows) {
@@ -155,6 +165,7 @@ function seedDemoHistory(days = 400) {
   const s = settings.get();
   const now = Date.now();
   const startDay = new Date(); startDay.setHours(0, 0, 0, 0); startDay.setDate(startDay.getDate() - days);
+  const ins = db.prepare('INSERT INTO energy (unit, hour, kwh, cost) VALUES (?, ?, ?, ?)');
   let count = 0;
   db.transaction(() => {
     for (let t = startDay.getTime(); t < now - 3600e3; t += 3600e3) {
@@ -170,7 +181,7 @@ function seedDemoHistory(days = 400) {
         const active = occ[u] * (rnd() < 0.88 ? 1 : 0);
         let kwh = 0.003 + active * size * (heat * 0.95 + cool * 0.85) * (0.55 + 0.7 * rnd());
         if (active && heat + cool < 0.05) kwh += rnd() < 0.15 ? 0.05 : 0;
-        upsert.run(u, Math.floor(t / 1000), kwh, kwh * settings.rateAt(t + 1800e3, s));
+        ins.run(u, Math.floor(t / 1000), kwh, kwh * settings.rateAt(t + 1800e3, s));
         count++;
       }
     }
@@ -182,12 +193,23 @@ function seedDemoHistory(days = 400) {
 /* Demo usage must not mix with real readings: wipe it the first time a real connection is used */
 function clearDemoHistory() {
   if (!kvGet('energy.demo', false)) return 0;
-  const n = db.prepare('DELETE FROM energy').run().changes;
-  db.prepare("DELETE FROM kv WHERE key LIKE 'energy.meta.%'").run();
+  const n = clear();
   kvSet('energy.demo', false);
   return n;
+}
+function clear() {
+  save();
+  const n = db.prepare('DELETE FROM energy').run().changes;
+  db.prepare("DELETE FROM kv WHERE key LIKE 'energy.meta.%'").run();
+  return n;
+}
+/* how many hours are stored, and since when */
+function stats() {
+  const { n, first } = db.prepare(`SELECT (SELECT COUNT(*) FROM energy) + (SELECT COUNT(*) FROM energy_new w WHERE NOT EXISTS (SELECT 1 FROM energy e WHERE e.unit = w.unit AND e.hour = w.hour)) n,
+    (SELECT MIN(hour) FROM energy_all) first`).get();
+  return { energyHours: n, energySince: first ? first * 1000 : null };
 }
 
 const isDemo = () => kvGet('energy.demo', false);
 
-module.exports = { isDemo, clearDemoHistory, sample, estimateWatts, series, today, summary, recalculateCosts, csv, seedDemoHistory };
+module.exports = { isDemo, clearDemoHistory, clear, stats, sample, estimateWatts, series, today, summary, recalculateCosts, csv, seedDemoHistory };

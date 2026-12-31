@@ -151,7 +151,7 @@ app.post('/api/data/clear', wrap((req) => {
   if (!['climate', 'energy', 'all'].includes(what)) throw new Error('Pick what to clear');
   let n = 0;
   if (what === 'climate' || what === 'all') n += climate.clear();
-  if (what === 'energy' || what === 'all') { n += dbm.db.prepare('DELETE FROM energy').run().changes; dbm.db.prepare("DELETE FROM kv WHERE key LIKE 'energy.meta.%' OR key = 'energy.demo'").run(); }
+  if (what === 'energy' || what === 'all') { n += energy.clear(); dbm.db.prepare("DELETE FROM kv WHERE key = 'energy.demo'").run(); }
   if (what === 'all') dbm.db.prepare('DELETE FROM events').run();
   dbm.db.exec('VACUUM'); dbm.db.pragma('wal_checkpoint(TRUNCATE)');
   units.logEvent(null, 'system', `Cleared ${what === 'all' ? 'all history' : what === 'climate' ? 'temperature & humidity history' : 'energy history'}`);
@@ -160,8 +160,7 @@ app.post('/api/data/clear', wrap((req) => {
 app.get('/api/data', wrap(() => {
   let size = 0;
   for (const f of [dbm.file, dbm.file + '-wal']) { try { size += fs.statSync(f).size; } catch (e) {} }
-  const e = dbm.db.prepare('SELECT COUNT(*) n, MIN(hour) first FROM energy').get();
-  return { file: dbm.file, bytes: size, energyHours: e.n, energySince: e.first ? e.first * 1000 : null, events: dbm.db.prepare('SELECT COUNT(*) n FROM events').get().n, ...climate.stats() };
+  return { file: dbm.file, bytes: size, ...energy.stats(), events: dbm.db.prepare('SELECT COUNT(*) n FROM events').get().n, ...climate.stats() };
 }));
 
 /* ---------- first-boot setup ---------- */
@@ -290,6 +289,7 @@ async function listen() {
   tidy(); setInterval(tidy, 6 * 3600e3);
   const shutdown = async (sig) => {
     log.info(`${sig} received, shutting down`);
+    try { dbm.save(); } catch (e) { log.warn(e.message); }   // at once: a connection may take its time to close, and Docker doesn't wait long
     scheduler.stop();
     try { await units.stop(); } catch (e) {}
     servers.forEach((s) => s.close());

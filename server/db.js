@@ -20,6 +20,7 @@ db.pragma('journal_mode = WAL');
 for (const f of [file, `${file}-wal`, `${file}-shm`]) { try { fs.chmodSync(f, 0o660); } catch (e) {} }
 db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');
+db.pragma('temp_store = MEMORY');   // temporary tables never touch the disk
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS units (
@@ -85,6 +86,7 @@ function seed() {
 if (!db.prepare("SELECT 1 FROM kv WHERE key = 'units.seeded'").get()) seed();
 /* Back to a new install. The space is overwritten, so deleted passwords and readings can't be read back out of the file. */
 function wipe() {
+  save();
   const old = db.prepare("SELECT 1 FROM kv WHERE key = 'port.old'").get() || !db.prepare("SELECT 1 FROM kv WHERE key = 'setup.fresh'").get();
   db.pragma('secure_delete = ON');
   db.transaction(() => {
@@ -97,8 +99,25 @@ function wipe() {
 // size: incremental auto-vacuum lets the file shrink again after old data is compacted or cleared
 if (db.pragma('auto_vacuum', { simple: true }) !== 2) { db.pragma('auto_vacuum = INCREMENTAL'); db.exec('VACUUM'); }
 
-const getKv = db.prepare('SELECT value FROM kv WHERE key = ?');
-const setKv = db.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+/* ---------- fewer writes ----------
+   Readings arrive every minute. They wait in temporary tables, in memory, and are saved together: every 10 minutes, when the app
+   stops, and before anything that needs all of them in the file (an export, clearing, removing a unit…).
+   energy.js and climate.js each have such a table, and a view that shows the saved and the waiting rows as one.
+   kv_new holds small state that may wait as well. Everything is saved in one transaction, so a meter's last value and the energy
+   counted from it always go together: after a power cut the meter is simply read on from there. */
+const SAVE_EVERY = 10 * 60e3;
+db.exec('CREATE TEMP TABLE kv_new (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+const saving = [`INSERT INTO kv SELECT key, value FROM kv_new WHERE true ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+  DELETE FROM kv_new;`];
+const save = db.transaction(() => { for (const sql of saving) db.exec(sql); });
+setInterval(() => { try { save(); } catch (e) { log.warn('the readings couldn’t be saved, trying again later:', e.message); } }, SAVE_EVERY).unref();
+// however the app ends (all but a power cut or a kill)
+process.on('exit', () => { try { if (db.open) save(); } catch (e) { log.warn(e.message); } });
+
+const getKv = db.prepare('SELECT IFNULL((SELECT value FROM kv_new WHERE key = @key), (SELECT value FROM kv WHERE key = @key))').pluck();   // the waiting one first
+const dropKvNew = db.prepare('DELETE FROM kv_new WHERE key = ?');
+const setKv = db.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value');   // unchanged: nothing is written
+const setKvNew = db.prepare('INSERT INTO kv_new (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
 const qSlots = db.prepare('SELECT slot FROM units ORDER BY pos, rowid');
 
 module.exports = {
@@ -108,10 +127,13 @@ module.exports = {
   wipe,
   slots: () => qSlots.all().map((r) => r.slot),   // the units, in the order they are shown
   kvGet(key, def) {
-    const r = getKv.get(key);
-    if (!r) return def;
-    try { return JSON.parse(r.value); } catch (e) { return def; }
+    const v = getKv.get({ key });
+    if (v == null) return def;
+    try { return JSON.parse(v); } catch (e) { return def; }
   },
-  kvSet(key, value) { setKv.run(key, JSON.stringify(value)); },
-  close() { try { db.close(); } catch (e) { log.warn(e.message); } },
+  kvSet(key, value) { dropKvNew.run(key); setKv.run(key, JSON.stringify(value)); },
+  kvLater(key, value) { setKvNew.run(key, JSON.stringify(value)); },   // may wait until the next save
+  save,
+  saveWith(sql) { saving.push(sql); },
+  close() { try { save(); } catch (e) { log.warn(e.message); } try { db.close(); } catch (e) { log.warn(e.message); } },
 };

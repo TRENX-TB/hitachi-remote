@@ -3,7 +3,7 @@
    Never in it: passwords, tokens, logins, addresses, or your town.
    A file that comes back is not trusted: every value is checked before anything is stored, and it is stored all at once or not at all.
    What is already in the app always wins, so the same file can be imported twice. */
-const { db, kvGet, kvSet } = require('./db');
+const { db, kvGet, kvSet, save } = require('./db');
 const config = require('./config');
 const settings = require('./settings');
 const units = require('./units');
@@ -20,6 +20,7 @@ const isDemo = () => energy.isDemo() || climate.isDemo();
 
 function make() {
   if (isDemo()) throw new Error('The demo’s made-up history can’t be exported. Turn Demo Mode off first');
+  save();
   const s = settings.get(), short = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
   const bySlot = (sql) => { const q = db.prepare(sql).raw(); return Object.fromEntries(units.slots().map((slot) => [slot, q.all(slot).map((r) => r.map(short))])); };
   return {
@@ -86,6 +87,7 @@ async function restore(body) {
   const b = check(body), first = setup.needed();
   if (first) { energy.clearDemoHistory(); climate.clearDemo(); }
   else if (settings.get().demo || isDemo()) throw new Error('Turn Demo Mode off first, under More → Connection');
+  save();   // what is already here wins, so all of it has to be in the file
   const done = store(b, first && kvGet('setup.fresh', false) && !kvGet('setup.keep', false));
   units.logEvent(null, 'system', `Imported a backup: ${done.energy + done.climate} readings`);
   await units.reload();
