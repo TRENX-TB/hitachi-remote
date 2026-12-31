@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.0
+
+- Far fewer writes to the disk. Readings used to be saved every minute; now they are kept in memory and saved together every 10 minutes, and
+  when the app stops. Graphs and totals are still up to date to the minute. Settings, schedules and timers are saved straight away, as before.
+- A power cut can lose up to the last 10 minutes of the history. Energy from a unit with a kWh meter catches up by itself.
+- Tidying up old temperatures, every 6 hours, no longer rewrites the whole history.
+- The demo no longer saves its state every minute.
+- The database hasn't changed: you can go back to an earlier version and keep everything.
+
 ## 1.8.5
 
 - The chosen tab's icon no longer flashes white when the glass lens lifts off the tab bar.

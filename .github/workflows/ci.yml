@@ -65,6 +65,7 @@ jobs:
           context: .
           load: true
           tags: hitachi-remote:ci
+          no-cache-filters: app          # apk upgrade has to run every time: from the cache it would bring last month's packages
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: It starts, locked down, and isn't root

@@ -1,9 +1,9 @@
 'use strict';
 /* Demo backend: two simulated Hitachi units with realistic room-temperature drift, an outdoor
    temperature that follows the season and the time of day, inverter power draw, humidity,
-   filter hours and a FrostWash cycle. State survives restarts. */
+   filter hours and a FrostWash cycle. State survives restarts: it is saved after every command, and with the readings (db.js). */
 const { Adapter } = require('./base');
-const { kvGet, kvSet } = require('../db');
+const { kvGet, kvSet, kvLater } = require('../db');
 
 const TICK_MS = 5000;
 const FAN_RATE = { auto: 1.5, quiet: 0.7, low: 1.0, medium: 1.4, high: 1.9 };
@@ -122,7 +122,7 @@ class MockAdapter extends Adapter {
         },
       });
     }
-    if (!this._saveT || now - this._saveT > 60e3) { this._saveT = now; this.save(); }
+    if (!this._saveT || now - this._saveT > 60e3) { this._saveT = now; kvLater('mock.state', this.sim); }
   }
 
   async command(slot, cmd) {

@@ -19,7 +19,8 @@ RUN rm -rf node_modules/@types \
  && node -e "new (require('better-sqlite3'))(':memory:').prepare('SELECT 1').get()"
 
 ############################ 2. the app ############################
-FROM node:26-alpine3.25
+# "app": GitHub's build never takes this stage from its cache, or apk upgrade would keep bringing old packages (.github/workflows/ci.yml)
+FROM node:26-alpine3.25 AS app
 LABEL org.opencontainers.image.title="Hitachi Remote" \
       org.opencontainers.image.description="Self-hosted remote control, temperature history and energy tracker for Hitachi air conditioners" \
       org.opencontainers.image.licenses="MIT" \

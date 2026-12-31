@@ -280,6 +280,10 @@ The app is made for a home network. Out of the box **anyone on that network can 
 Everything is in one file, `data.db`, in `/config`: names, settings, schedules, readings and energy use. To back it up, stop the
 container and copy the folder or volume.
 
+Readings are kept in memory and saved together every 10 minutes, and when the container stops, so the disk has little to do. A power cut
+can lose up to the last 10 minutes of the history; energy from a unit with a kWh meter catches up by itself. What you change in the app is
+saved straight away.
+
 **More → Export Backup** saves the names, history, schedules, rates and time zone as a file you can import on another server. It never
 holds passwords, tokens, logins or addresses.
 
